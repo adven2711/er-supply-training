@@ -1,0 +1,616 @@
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch { } } };
+const PACK = Object.fromEntries(PACKS.map(p => [p.id, p]));
+const D = window.DESTS;
+const LAND = { p1: 1, p4: 1, p12: 1 };
+const dim = p => LAND[p] ? [4, 3] : [3, 4];
+
+/* ---------- 可編輯設定（框選的用物）---------- */
+let CFG = window.PRESET_CFG ? JSON.parse(JSON.stringify(window.PRESET_CFG)) : { items: {}, hotspots: {} }, ITEM = {}, ITEMS = [], HOT = {};
+function applyCfg() {
+  ITEM = {};
+  for (const i of window.ITEMS) ITEM[i.id] = { ...i, ...(CFG.items[i.id] || {}) };
+  for (const [id, v] of Object.entries(CFG.items)) if (!ITEM[id]) ITEM[id] = { id, ...v };
+  ITEMS = Object.values(ITEM);
+  HOT = { ...window.HOTSPOTS, ...CFG.hotspots };
+}
+applyCfg();
+const onMap = () => { const s = new Set(); for (const a of Object.values(HOT)) for (const h of a) if (h.item) s.add(h.item); return s };
+
+/* ---------- 圖示 ---------- */
+const ICONS = {
+  syringe: '<path d="M8 40l6-6M14 34l18-18 6 6-18 18zM30 12l8 8M34 8l8 8M20 28l4 4M24 24l4 4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+  needle: '<path d="M8 40L30 18M28 14l6 6M32 10l8 8M34 16l4-4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+  bottle: '<path d="M19 6h10v6l5 6v22a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V18l5-6z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M14 26h20" stroke="currentColor" stroke-width="3"/>',
+  tube: '<path d="M10 38c10-4 6-14 14-18s14 2 16-12" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M10 38l-2 4" stroke="currentColor" stroke-width="3"/>',
+  pack: '<rect x="8" y="10" width="32" height="28" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><path d="M8 18h32M14 26h20M14 32h14" stroke="currentColor" stroke-width="3"/>',
+  clamp: '<circle cx="13" cy="37" r="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="25" cy="39" r="5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 33L38 8M22 35L40 12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>'
+};
+function cropStyle(p, x, y, w, h) {
+  const [W, H] = dim(p), r = (w * W) / (h * H);
+  const px = w >= 100 ? 0 : x / (100 - w) * 100, py = h >= 100 ? 0 : y / (100 - h) * 100;
+  return { r, css: `background-image:url(${PHOTOS[p].src});background-size:${10000 / w}% ${10000 / h}%;background-position:${px}% ${py}%;aspect-ratio:${r}` };
+}
+const icon = (it, w = "60%") => `<span class="ico"><svg viewBox="0 0 48 48" width="${w}" aria-hidden="true">${ICONS[it.icon] || ICONS.pack}</svg></span>`;
+const mini = it => it.crop ? `<span class="crop" style="${cropStyle(...it.crop).css}"></span>` : icon(it);
+function bigPic(crop, it) {
+  if (!crop) return `<span style="width:160px;display:grid">${icon(it || {}, "70%")}</span>`;
+  const c = cropStyle(...crop);
+  return `<span class="crop" style="${c.css};width:100%;max-width:${c.r >= 1 ? 440 : 300}px"></span>`;
+}
+const DOC = '<svg class="av" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="#d8efe9"/><circle cx="28" cy="23" r="10" fill="#f2c9a5"/><path d="M18 20c0-8 20-8 20 0v-3c0-5-20-5-20 0z" fill="#0e5a5c"/><path d="M10 52c2-12 10-16 18-16s16 4 18 16" fill="#fff"/><path d="M24 36l4 8 4-8" fill="none" stroke="#0e5a5c" stroke-width="2"/><rect x="20" y="25" width="16" height="7" rx="3" fill="#8fd0e8"/></svg>';
+
+function toast(t, ms = 2600) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), ms) }
+function openM(id) { $(id).classList.add("on"); $(id).querySelector("input,select,button:not(.x)")?.focus() }
+function closeM(id) { $(id).classList.remove("on") }
+document.addEventListener("click", e => { if (e.target.matches("[data-close]") || e.target.classList.contains("modal")) { const m = e.target.closest(".modal"); if (m && m.id !== "mRes") m.classList.remove("on") } });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { const ms = [...document.querySelectorAll(".modal.on")].filter(m => m.id !== "mRes"); ms.sort((a, b) => getComputedStyle(b).zIndex - getComputedStyle(a).zIndex)[0]?.classList.remove("on") } });
+
+/* ---------- 學員 ---------- */
+let player = LS.get("er-player", null), afterWho = null;
+function drawWho() {
+  $("#whoTxt").textContent = player ? `${player.name}（${player.id}）` : "尚未登入學員";
+  $("#whoBtn").textContent = player ? "切換學員" : "輸入學員資料";
+}
+function askWho(then) { afterWho = then || null; $("#pName").value = player?.name || ""; $("#pId").value = player?.id || ""; $("#whoErr").textContent = ""; openM("#mWho") }
+$("#whoBtn").onclick = () => askWho();
+$("#whoForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = $("#pName").value.trim(), id = $("#pId").value.trim();
+  if (!name || !id) { $("#whoErr").textContent = "請填寫姓名與員工編號"; return }
+  player = { name, id }; LS.set("er-player", player); drawWho(); closeM("#mWho");
+  const f = afterWho; afterWho = null; f && f();
+});
+
+/* ---------- 分頁 ---------- */
+let view = "map";
+function show(v) {
+  view = v;
+  for (const b of document.querySelectorAll("nav button")) b.setAttribute("aria-selected", b.dataset.v === v);
+  for (const s of document.querySelectorAll(".view")) s.classList.toggle("on", s.id === "v-" + v);
+  if ((v === "practice" || v === "challenge") && !G[v]) setup(v);
+  if (v === "stats") drawStats();
+  if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v);
+}
+for (const b of document.querySelectorAll("nav button")) b.onclick = () => show(b.dataset.v);
+
+/* ---------- 地圖元件（瀏覽／拿取）---------- */
+let PREVIEW = false;
+const MAPLIST = ["p11", "p1", "p3", "p2", "p4", "p6", "p5", "p8", "p7", "p9", "p10", "p12"];
+const r1 = v => Math.round(v * 10) / 10;
+function makeMap(root, mode) {
+  root.innerHTML = `<div class="panel">
+      <div class="maptools"><div class="crumbs"></div><div class="tools" hidden><button type="button" class="tEdit" aria-pressed="false">編輯框選</button><button type="button" class="tExport">複製設定</button><button type="button" class="tReset">還原此照片</button></div></div>
+      <div class="edithelp" hidden><b>編輯中</b>：在空白處<b>拖曳</b>框出新用物；<b>拖曳框</b>可移動、拖<b>右下角黃色方塊</b>可改大小；<b>點一下框</b>可改名稱或刪除。改完自動儲存。
+        <div class="nophoto"></div></div>
+      <div class="areas" hidden></div><div class="stage"><img alt="" draggable="false"></div>
+      <label class="toggle"${mode === "pick" ? " hidden" : ""}><input type="checkbox" class="hideLbl"> 隱藏用物名稱（先猜再點開）</label>
+    </div>`;
+  const q = s => root.querySelector(s);
+  const m = { mode, stack: ["@"], edit: false, redo: null, cur: () => m.stack[m.stack.length - 1] };
+  const stage = q(".stage"), img = q(".stage img");
+  q(".hideLbl").onchange = e => stage.classList.toggle("hide-labels", e.target.checked);
+  m.setHide = v => { q(".hideLbl").checked = v; stage.classList.toggle("hide-labels", v) };
+  m.go = p => { m.stack = p === "p11" ? ["p11"] : ["p11", p]; m.draw() };
+  m.draw = () => {
+    const p = m.cur(), ar = q(".areas"), cr0 = q(".crumbs");
+    const top = p === "@";
+    ar.hidden = !top; stage.hidden = top; q(".toggle").style.display = top ? "none" : "";
+    if (top) {
+      m.edit = false; stage.classList.remove("editing"); q(".edithelp").hidden = true;
+      cr0.innerHTML = `<b>選擇區域</b>`; q(".tools").hidden = true;
+      ar.innerHTML = AREAS.map((a, i) => `<button type="button" class="area" data-i="${i}" ${a.root ? "" : "disabled"}>${a.root ? `<span class="cover" style="background-image:url(${PHOTOS[a.root].src})"></span>` : `<span class="cover none">照片待提供</span>`}<b>${esc(a.name)}</b></button>`).join("");
+      for (const b of ar.querySelectorAll(".area")) b.onclick = () => { m.stack.push(AREAS[+b.dataset.i].root); m.draw() };
+      return;
+    }
+    if (img.getAttribute("src") !== PHOTOS[p].src) { img.src = PHOTOS[p].src; img.alt = PHOTOS[p].title }
+    const cr = q(".crumbs");
+    cr.innerHTML = (m.stack.length > 1 ? `<button type="button" class="back">← 返回</button>` : "") + `<b>${esc(PHOTOS[p].title)}</b>`;
+    cr.querySelector(".back")?.addEventListener("click", () => { m.stack.pop(); m.draw() });
+    for (const h of stage.querySelectorAll(".hs")) h.remove();
+    (HOT[p] || []).forEach((h, idx) => {
+      const it = h.item && ITEM[h.item]; if (h.item && !it) return;
+      const box = it ? (it.crop ? it.crop.slice(1) : h.box) : h.box; if (!box) return;
+      const label = it ? it.name : h.label;
+      const el = document.createElement("button"); el.type = "button";
+      el.className = "hs" + (h.go ? " go" : "");
+      el.style.cssText = `left:${box[0]}%;top:${box[1]}%;width:${box[2]}%;height:${box[3]}%;min-height:0;padding:0`;
+      el.setAttribute("aria-label", label);
+      el.innerHTML = `<span>${esc(label)}</span>` + (m.edit ? `<i class="rz" aria-hidden="true"></i>` : "");
+      el.dataset.idx = idx; el.dataset.box = box.join(",");
+      el.onclick = () => {
+        if (m.edit) return;
+        if (h.go) { m.stack.push(h.go); m.draw() }
+        else if (it) showInfo(it, mode === "pick" ? take : null);
+        else showInfo({ name: label, desc: h.info || "", crop: [p, ...box] });
+      };
+      stage.append(el);
+    });
+    const ne = q(".nophoto");
+    if (m.edit) {
+      const om = onMap(), np = ITEMS.filter(i => !om.has(i.id));
+      ne.innerHTML = np.length ? `<div style="margin-top:6px">還沒框選的用物（學員在照片上找不到）：</div>` + np.map(i => `<span class="tag cart">${esc(i.name)}</span>`).join("") : "";
+    }
+    q(".tools").hidden = !(mode === "browse" && CAN_EDIT && !PREVIEW);
+    q(".tEdit").setAttribute("aria-pressed", m.edit);
+    q(".edithelp").hidden = !m.edit;
+    stage.classList.toggle("editing", m.edit);
+  };
+  q(".tEdit").onclick = () => { m.edit = !m.edit; m.redo = null; m.draw(); if (m.edit) toast("編輯模式：拖曳空白處新增框，拖曳既有框可移動或改大小") };
+  q(".tExport").onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(CFG, null, 1)); toast("已複製設定，可貼給 Claude 寫入正式版") } catch { toast("無法複製") } };
+  q(".tReset").onclick = () => { const p = m.cur(); if (!CFG.hotspots[p]) return toast("這張照片沒有修改過"); delete CFG.hotspots[p]; for (const [id, v] of Object.entries(CFG.items)) if (v.crop?.[0] === p) delete CFG.items[id]; persist(); };
+  // 拖曳框選
+  let start = null, rect = null, tmp = null;
+  let mv = null;
+  stage.addEventListener("pointerdown", e => {
+    if (!m.edit) return;
+    const hs = e.target.closest(".hs");
+    if (hs) {
+      e.preventDefault(); rect = img.getBoundingClientRect();
+      mv = { el: hs, idx: +hs.dataset.idx, b0: hs.dataset.box.split(",").map(Number), x: e.clientX, y: e.clientY, rz: !!e.target.closest(".rz"), b: null };
+      stage.setPointerCapture(e.pointerId); return;
+    }
+    e.preventDefault(); rect = img.getBoundingClientRect();
+    start = [(e.clientX - rect.left) / rect.width * 100, (e.clientY - rect.top) / rect.height * 100];
+    tmp = document.createElement("div"); tmp.className = "draw"; stage.append(tmp);
+    stage.setPointerCapture(e.pointerId);
+  });
+  const boxOf = e => { const x = Math.min(100, Math.max(0, (e.clientX - rect.left) / rect.width * 100)), y = Math.min(100, Math.max(0, (e.clientY - rect.top) / rect.height * 100)); return [Math.min(start[0], x), Math.min(start[1], y), Math.abs(x - start[0]), Math.abs(y - start[1])].map(r1) };
+  stage.addEventListener("pointermove", e => {
+    if (mv) {
+      const dx = (e.clientX - mv.x) / rect.width * 100, dy = (e.clientY - mv.y) / rect.height * 100, [x, y, w, h] = mv.b0;
+      const b = mv.rz ? [x, y, Math.max(2, Math.min(100 - x, w + dx)), Math.max(2, Math.min(100 - y, h + dy))] : [Math.max(0, Math.min(100 - w, x + dx)), Math.max(0, Math.min(100 - h, y + dy)), w, h];
+      mv.b = b.map(r1); Object.assign(mv.el.style, { left: mv.b[0] + "%", top: mv.b[1] + "%", width: mv.b[2] + "%", height: mv.b[3] + "%" }); return;
+    }
+    if (!start) return; const b = boxOf(e); tmp.style.cssText = `left:${b[0]}%;top:${b[1]}%;width:${b[2]}%;height:${b[3]}%` });
+  stage.addEventListener("pointerup", e => {
+    if (mv) {
+      const { idx, b, b0 } = mv, p = m.cur(); mv = null;
+      if (!b || b.every((v, i) => Math.abs(v - b0[i]) < 0.5)) return openEdit(m, p, idx, b0);
+      saveBox(p, idx, b); return;
+    }
+    if (!start) return; const b = boxOf(e); start = null; tmp.remove();
+    if (b[2] < 1.5 || b[3] < 1.5) return;
+    if (m.redo) { const r = m.redo; m.redo = null; openEdit(m, r.p, r.idx, b, r.form) } else openEdit(m, m.cur(), null, b);
+  });
+  return m;
+}
+
+/* ---------- 用物資訊 ---------- */
+function showInfo(it, onTake) {
+  $("#infoT").textContent = it.name;
+  $("#infoZoom").innerHTML = bigPic(it.crop, it);
+  $("#infoTags").innerHTML = (it.cat ? `<span class="tag">${esc(it.cat)}</span>` : "") + (onTake ? "" : it.pour ? `<span class="tag cart">液體：倒入小杯子／彎盆</span>` : it.sterile === true ? `<span class="tag">無菌：可丟入包內</span>` : it.sterile === false ? `<span class="tag cart">非無菌：放工作車</span>` : "");
+  $("#infoD").textContent = onTake && PICK?.mode === "challenge" ? "挑戰模式不顯示用法說明，請依情境判斷。" : it.desc || "";
+  const act = $("#infoAct");
+  act.innerHTML = onTake ? `<button type="button" data-close>放回去</button><button class="pri" type="button" id="takeBtn">拿取這個用物</button>` : "";
+  if (onTake) $("#takeBtn").onclick = () => { closeM("#mInfo"); onTake(it.id) };
+  openM("#mInfo");
+}
+
+/* ---------- 框選編輯 ---------- */
+let CAN_EDIT = !window.claude?.use && /admin/.test(location.search), E = null;
+function openEdit(m, p, idx, box, keep) {
+  const h = idx != null ? HOT[p][idx] : null, it = h?.item ? ITEM[h.item] : null;
+  E = { m, p, idx, box };
+  $("#editT").textContent = idx != null ? "修改框選" : "新增框選";
+  $("#editZoom").innerHTML = bigPic([p, ...box]);
+  const f = keep || { type: h ? (h.item ? "item" : h.go ? "go" : "label") : "item", name: it?.name || h?.label || "", desc: it?.desc || h?.info || "", cat: it?.cat || "", st: it ? (it.pour ? "pour" : it.sterile ? "sterile" : "cart") : "sterile", go: h?.go || "p11" };
+  $("#eType").value = f.type; $("#eName").value = f.name; $("#eDesc").value = f.desc; $("#eCat").value = f.cat; $("#eSt").value = f.st;
+  $("#eGo").innerHTML = MAPLIST.map(s => `<option value="${s}">${esc(PHOTOS[s].title)}</option>`).join(""); $("#eGo").value = f.go;
+  $("#catList").innerHTML = [...new Set(ITEMS.map(i => i.cat).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join("");
+  const om = onMap(), cand = ITEMS.filter(i => !om.has(i.id) || i.id === h?.item);
+  $("#eLink").innerHTML = `<option value="">＋ 新用物</option>` + cand.map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("");
+  $("#eLink").value = keep?.link ?? h?.item ?? "";
+  $("#eDel").hidden = idx == null; $("#editErr").textContent = "";
+  typeUI(); openM("#mEdit"); $("#eName").focus();
+}
+$("#eLink").onchange = () => { const it = ITEM[$("#eLink").value]; if (!it) return; $("#eName").value = it.name; $("#eDesc").value = it.desc || ""; $("#eCat").value = it.cat || ""; $("#eSt").value = it.pour ? "pour" : it.sterile ? "sterile" : "cart" };
+const formVals = () => ({ link: $("#eLink").value, type: $("#eType").value, name: $("#eName").value.trim(), desc: $("#eDesc").value.trim(), cat: $("#eCat").value.trim(), st: $("#eSt").value, go: $("#eGo").value });
+function typeUI() { $("#editForm").className = "t-" + $("#eType").value }
+$("#eType").onchange = typeUI;
+$("#eRedo").onclick = () => { E.m.redo = { p: E.p, idx: E.idx, form: formVals() }; closeM("#mEdit"); toast("請在照片上重新拖曳框選", 3500) };
+$("#eDel").onclick = () => {
+  const { p, idx } = E, arr = [...HOT[p]], [h] = arr.splice(idx, 1);
+  if (h.item?.startsWith("u")) delete CFG.items[h.item];
+  CFG.hotspots[p] = arr; closeM("#mEdit"); persist();
+};
+$("#editForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const v = formVals(), { p, idx, box } = E;
+  if (!v.name) { $("#editErr").textContent = "請輸入名稱"; return }
+  const arr = [...(HOT[p] || [])], old = idx != null ? arr[idx] : null;
+  let h;
+  if (v.type === "item") {
+    const id = v.link || "u" + Date.now().toString(36);
+    if (old?.item && old.item !== id && old.item.startsWith("u")) delete CFG.items[old.item];
+    CFG.items[id] = { ...(CFG.items[id] || {}), name: v.name, desc: v.desc, cat: v.cat || "其他", sterile: v.st === "sterile", pour: v.st === "pour", crop: [p, ...box] };
+    h = { item: id };
+  } else if (v.type === "go") h = { box, label: v.name, go: v.go };
+  else h = { box, label: v.name, info: v.desc };
+  if (old) arr[idx] = h; else arr.push(h);
+  CFG.hotspots[p] = arr; closeM("#mEdit"); persist();
+});
+function saveBox(p, idx, box) {
+  const arr = [...HOT[p]], h = arr[idx];
+  if (h.item) CFG.items[h.item] = { ...(CFG.items[h.item] || {}), crop: [p, ...box] };
+  else arr[idx] = { ...h, box };
+  CFG.hotspots[p] = arr; persist();
+}
+async function persist() {
+  CFG.updated = Date.now(); applyCfg(); for (const m of MAPS) m.draw();
+  if (DB && CAN_EDIT) {
+    try { await DB.doc("config/map").set(JSON.parse(JSON.stringify(CFG))); toast("已儲存，所有學員都會看到") }
+    catch (e) { toast("儲存失敗：" + (e?.message || "無權限")) }
+  } else if (EXT && CONFIG.sheetUrl) {
+    const key = await adminKey(); if (!key) return toast("未輸入管理密碼，沒有儲存");
+    const mine = CFG.updated;
+    try {
+      await fetch(CONFIG.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ type: "config", key, cfg: CFG }) });
+      toast("儲存中…");
+      const c = await loadSheetCfg();
+      if (c?.updated === mine) toast("已儲存，學員重新整理就會看到");
+      else { LS.set("er-admin-key", ""); toast("儲存失敗：管理密碼可能錯誤，請再試一次", 5000) }
+    } catch { toast("儲存失敗，請檢查網路") }
+  } else { LS.set("er-cfg", CFG); toast("已儲存在本機") }
+}
+const EXT = !window.claude?.use;
+async function loadSheetCfg() {
+  try {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000);
+    const r = await fetch(CONFIG.sheetUrl + "?type=config&t=" + Date.now(), { signal: ac.signal }); clearTimeout(t);
+    const c = await r.json();
+    return c && c.items ? c : null;
+  } catch { return null }
+}
+function adminKey() {
+  const k = LS.get("er-admin-key", ""); if (k) return Promise.resolve(k);
+  return new Promise(res => {
+    $("#kIn").value = ""; openM("#mKey");
+    $("#kForm").onsubmit = e => { e.preventDefault(); const v = $("#kIn").value.trim(); LS.set("er-admin-key", v); closeM("#mKey"); res(v) };
+    $("#kCancel").onclick = () => { closeM("#mKey"); res("") };
+  });
+}
+
+/* ---------- 遊戲 ---------- */
+const G = {};
+let PICK = null;      // 目前在拿取用物的遊戲
+function setup(mode) {
+  clearInterval(G[mode]?.tick);
+  const g = G[mode] = { mode, step: "setup", pack: null, sc: null, placed: [], hand: null };
+  const el = $("#v-" + mode);
+  if (mode === "practice") {
+    el.innerHTML = `<h2>練習模式</h2><p class="lead">不限時間。先選要打開的包布，再選一個練習情境。用物要到備物區拿，可隨時按「提示」。</p>
+      <h3>1. 選擇包布</h3><div class="choices" id="pPacks">${PACKS.map(p => `<button type="button" class="choice" data-k="${p.id}" aria-pressed="false"><b>${esc(p.name)}</b><small>${esc(p.contents)}</small></button>`).join("")}</div>
+      <div id="pSc" style="margin-top:18px"></div>`;
+    for (const b of el.querySelectorAll("#pPacks .choice")) b.onclick = () => {
+      g.pack = b.dataset.k; for (const x of el.querySelectorAll("#pPacks .choice")) x.setAttribute("aria-pressed", x === b);
+      const list = SCENARIOS.filter(s => s.pack === g.pack);
+      el.querySelector("#pSc").innerHTML = `<h3>2. 選擇練習情境</h3>` + (list.length ? `<div class="choices">${list.map(s => `<button type="button" class="choice" data-s="${s.id}"><b>${esc(s.title)}</b><small>${esc(s.story)}</small></button>`).join("")}</div>` : `<p class="note">此包布尚未設定情境。</p>`);
+      for (const c of el.querySelectorAll("#pSc .choice")) c.onclick = () => need(() => { g.sc = SCENARIOS.find(s => s.id === c.dataset.s); play(g) });
+    };
+  } else {
+    el.innerHTML = `<h2>挑戰模式</h2><p class="lead">隨機抽出臨床情境，限時 ${Math.round(CONFIG.challengeSeconds / 60)} 分鐘：先選對包布，再到備物區把用物拿回來放好。過程中醫師可能臨時追加用物！</p>
+      <div class="panel" style="display:grid;gap:12px;justify-items:start">
+        <div style="display:flex;gap:12px;align-items:center">${DOC}<div><b>計時開始後才會看到情境</b><div class="note">挑戰模式的備物區預設隱藏用物名稱，要靠外觀認出用物。剩餘時間可換成加分。</div></div></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="pri" type="button" id="cGo">開始挑戰（隨機情境）</button>
+        <select id="cPick" aria-label="指定情境" style="width:auto"><option value="">或指定情境…</option>${SCENARIOS.map(s => `<option value="${s.id}">${esc(s.title)}</option>`).join("")}</select></div>
+      </div>`;
+    const go = id => need(() => { g.sc = id ? SCENARIOS.find(s => s.id === id) : SCENARIOS[Math.floor(Math.random() * SCENARIOS.length)]; play(g) });
+    el.querySelector("#cGo").onclick = () => go("");
+    el.querySelector("#cPick").onchange = e => e.target.value && go(e.target.value);
+  }
+}
+function need(f) { player ? f() : askWho(f) }
+
+function play(g) {
+  g.step = "play"; g.placed = []; g.hand = null; g.extraOn = false; g.start = Date.now(); g.limit = g.sc.timeLimit || CONFIG.challengeSeconds;
+  if (g.mode === "challenge") g.pack = null;
+  const M = g.mode, el = $("#v-" + M);
+  const packPick = M === "challenge" ? `<div class="panel" id="packPick" style="margin-bottom:14px"><h3 style="margin:0 0 8px">第一步：醫師要做這個處置，該打開哪一種包布？</h3><div class="choices">${PACKS.map(p => `<button type="button" class="choice" data-k="${p.id}"><b>${esc(p.name)}</b><small>${esc(p.contents)}</small></button>`).join("")}</div></div>` : "";
+  el.innerHTML = `
+    <div class="bar"><div><h2 style="margin:0">${esc(g.sc.title)}</h2><span class="note">${M === "practice" ? "練習模式" : "挑戰模式"}・${esc(player.name)}</span></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="timer tm-${M}">0:00</span>
+      ${M === "practice" ? `<button type="button" class="hint">提示</button>` : ""}<button type="button" class="quit">放棄重來</button><button class="pri" type="button" id="done-${M}">確認完成</button></div></div>
+    <div class="story">${DOC}<div><b>情境</b><p>${esc(g.sc.story)}</p></div></div>
+    <div class="doc" id="doc-${M}" role="alert">${DOC}<div id="docT-${M}"></div></div>
+    ${packPick}
+    <div class="ws2" id="ws-${M}" ${M === "challenge" ? "hidden" : ""}>
+      <div class="pstage" id="ps-${M}"><img alt="打開的包布" draggable="false"><span class="ph" id="pn-${M}"></span></div>
+      <div style="display:grid;gap:12px;align-content:start">
+        <div class="hand" id="hand-${M}"></div>
+        <div class="zone tray" data-z="cart" id="cart-${M}"><h3>工作車（非無菌區）</h3><div class="chips"></div></div>
+        <p class="legend">拿到用物後：點包布上的<b>小杯子</b>、<b>彎盆</b>或其他位置（包內）放下，或點<b>工作車</b>。點已放好的用物可以拿回來。</p>
+      </div>
+    </div>`;
+  el.querySelector(".quit").onclick = () => { clearInterval(g.tick); setup(M) };
+  el.querySelector(`#done-${M}`).onclick = () => finish(g);
+  el.querySelector(".hint")?.addEventListener("click", () => hint(g));
+  el.querySelector(`#ps-${M}`).addEventListener("click", e => packClick(g, e));
+  el.querySelector(`#cart-${M}`).addEventListener("click", e => { if (e.target.closest(".chip")) return; if (g.hand) put(g, "cart") });
+  if (M === "challenge") {
+    for (const b of el.querySelectorAll("#packPick .choice")) b.onclick = () => { g.pack = b.dataset.k; el.querySelector("#packPick").remove(); el.querySelector(`#ws-${M}`).hidden = false; openPack(g) };
+  } else openPack(g);
+  drawPack(g);
+  g.tick = setInterval(() => tick(g), 500); tick(g);
+  el.scrollIntoView({ block: "start" });
+}
+function openPack(g) {
+  const p = PACK[g.pack], el = $("#v-" + g.mode);
+  el.querySelector(`#ps-${g.mode} img`).src = PHOTOS[p.photo].src;
+  el.querySelector(`#pn-${g.mode}`).textContent = `打開的${p.name}${p.pending ? "（示意照片）" : ""}`;
+  drawPack(g);
+  toast(`已在工作車上打開「${p.name}」`);
+}
+function drawPack(g) {
+  const M = g.mode, ps = $(`#ps-${M}`); if (!ps) return;
+  const zones = PACK[g.pack]?.zones || [];
+  for (const x of ps.querySelectorAll(".pz,.pi")) x.remove();
+  for (const z of zones) { const d = document.createElement("div"); d.className = "pz"; d.style.cssText = `left:${z.box[0]}%;top:${z.box[1]}%;width:${z.box[2]}%;height:${z.box[3]}%`; d.innerHTML = `<span>${esc(z.name)}</span>`; ps.append(d) }
+  g.placed.forEach((pl, i) => {
+    if (pl.dest === "cart") return;
+    const it = ITEM[pl.id], b = document.createElement("button"); b.type = "button"; b.className = "pi"; b.dataset.i = i;
+    b.style.cssText = `left:${pl.x}%;top:${pl.y}%`; b.title = `${it.name}（${D[pl.dest]}）`;
+    b.innerHTML = `${mini(it)}<small>${esc(it.name)}</small>`; ps.append(b);
+  });
+  ps.classList.toggle("holding", !!g.hand);
+  const cart = $(`#cart-${M} .chips`);
+  const cs = g.placed.map((pl, i) => [pl, i]).filter(([pl]) => pl.dest === "cart");
+  cart.innerHTML = cs.map(([pl, i]) => `<button type="button" class="chip" data-i="${i}">${mini(ITEM[pl.id])}${esc(ITEM[pl.id].name)}</button>`).join("") || `<span class="note" style="color:inherit;opacity:.8">${g.hand ? "點這裡把手上的用物放到工作車" : "非無菌或由醫師自取的用物放這裡"}</span>`;
+  for (const c of cart.querySelectorAll(".chip")) { c.style.cssText = "cursor:pointer"; c.querySelector(".crop,.ico").style.cssText += ";width:32px;height:32px"; c.onclick = () => pickBack(g, +c.dataset.i) }
+  const h = $(`#hand-${M}`), it = g.hand && ITEM[g.hand];
+  h.innerHTML = (it ? `<div class="now">${mini(it)}<div style="flex:1"><b>手上：${esc(it.name)}</b><div class="note">點包布上的位置放下，或放工作車</div></div></div>
+      <div style="display:flex;gap:8px"><button type="button" class="putCart" style="flex:1">放工作車</button><button type="button" class="putBack" style="flex:1">放回架上</button></div>`
+    : `<div class="now empty"><span class="note">手上沒有用物。請到備物區拿取。</span></div>`) +
+    `<button class="sec big goPick" type="button" ${M === "challenge" && !g.pack ? "disabled" : ""}>前往備物區拿用物</button>`;
+  if (it) { const c = h.querySelector(".now .crop,.now .ico"); c.style.cssText += ";width:56px;height:56px"; h.querySelector(".putCart").onclick = () => put(g, "cart"); h.querySelector(".putBack").onclick = () => { g.hand = null; drawPack(g) } }
+  for (const c of ps.querySelectorAll(".pi .crop,.pi .ico")) c.style.cssText += ";width:44px;height:44px";
+  h.querySelector(".goPick").onclick = () => openPicker(g);
+}
+function packClick(g, e) {
+  const pi = e.target.closest(".pi");
+  if (pi && !g.hand) return pickBack(g, +pi.dataset.i);
+  if (!g.hand) { toast("請先到備物區拿用物"); return }
+  const r = e.currentTarget.querySelector("img").getBoundingClientRect();
+  const x = r1((e.clientX - r.left) / r.width * 100), y = r1((e.clientY - r.top) / r.height * 100);
+  const z = (PACK[g.pack].zones || []).find(z => x >= z.box[0] && x <= z.box[0] + z.box[2] && y >= z.box[1] && y <= z.box[1] + z.box[3]);
+  put(g, z ? z.id : "sterile", x, y);
+}
+function put(g, dest, x = 50, y = 50) {
+  const id = g.hand; if (!id) return;
+  g.placed.push({ id, dest, x, y }); g.hand = null; drawPack(g);
+  toast(`${ITEM[id].name} → ${D[dest]}`, 1400);
+}
+function pickBack(g, i) {
+  if (g.hand) { toast("手上已有用物，請先放下"); return }
+  const [pl] = g.placed.splice(i, 1); g.hand = pl.id; drawPack(g); toast(`拿回：${ITEM[pl.id].name}`, 1400);
+}
+function openPicker(g) {
+  PICK = g; mapB.m.setHide(g.mode === "challenge"); mapB.m.stack = ["@"]; mapB.m.draw();
+  $("#pickTm").className = `timer tm-${g.mode}`; tick(g);
+  openM("#mPick");
+}
+function take(id) {
+  const g = PICK; if (!g) return;
+  if (g.hand && g.hand !== id) toast(`已把 ${ITEM[g.hand].name} 放回架上`);
+  g.hand = id; closeM("#mPick"); drawPack(g);
+  toast(`已拿取 ${ITEM[id].name}，請點包布上的位置放下`, 3000);
+  $(`#ps-${g.mode}`).scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+function tick(g) {
+  const t = (Date.now() - g.start) / 1000, els = document.querySelectorAll(`.tm-${g.mode}`);
+  if (g.step !== "play") return;
+  if (g.mode === "challenge") {
+    const left = Math.max(0, g.limit - t);
+    for (const e of els) { e.textContent = "剩 " + fmt(left); e.classList.toggle("low", left <= 30) }
+    if (!g.extraOn && g.sc.extra && g.pack && (t >= g.sc.extra.at * g.limit || g.placed.length >= 5)) extra(g);
+    if (left <= 0) { toast("時間到！"); closeM("#mPick"); closeM("#mInfo"); finish(g) }
+  } else for (const e of els) e.textContent = fmt(t);
+}
+function extra(g) {
+  g.extraOn = true;
+  $(`#docT-${g.mode}`).innerHTML = `<b>醫師追加！</b><div>${esc(g.sc.extra.say.replace(/^醫師：/, ""))}</div>`;
+  $(`#doc-${g.mode}`).classList.add("on"); toast("醫師追加：" + g.sc.extra.say.replace(/^醫師：/, ""), 5000);
+}
+function hint(g) {
+  const by = {}; for (const n of g.sc.required) by[n.dest] = (by[n.dest] || 0) + 1;
+  toast(`提示：共需 ${g.sc.required.length} 種用物｜` + Object.entries(by).map(([d, n]) => `${D[d]} ${n} 種`).join("、") + (g.sc.order ? `｜醫囑縫線 ${g.sc.order}` : ""), 6000);
+}
+
+/* ---------- 計分 ---------- */
+function needs(g) {
+  const list = g.sc.required.map(n => ({ ...n, count: 1 }));
+  if (g.extraOn && g.sc.extra) for (const n of g.sc.extra.items) {
+    const prev = list.filter(x => x.id === n.id).length;
+    list.push({ ...n, extra: true, count: n.extraCount ? prev + 1 : 1 });
+  }
+  return list;
+}
+function evaluate(g) {
+  const rows = [], C = {}; let earned = 0, pen = 0, met = 0;
+  for (const pl of g.placed) { const c = C[pl.id] ||= {}; c[pl.dest] = (c[pl.dest] || 0) + 1 }
+  const left = JSON.parse(JSON.stringify(C));
+  const tot = (o, id) => Object.values(o[id] || {}).reduce((a, b) => a + b, 0);
+  const take1 = (id, pref) => { const p = left[id]; if (!p) return; const z = p[pref] > 0 ? pref : Object.keys(p).find(k => p[k] > 0); p[z]--; if (!tot(left, id)) delete left[id] };
+  const has = (id, z) => (C[id]?.[z] || 0) > 0;
+  const list = needs(g), max = list.reduce((a, n) => a + n.pts, 0) + 10;
+  const packOk = g.pack === g.sc.pack;
+  earned += packOk ? 10 : 0;
+  rows.push(packOk ? { k: "ok", t: `包布：${PACK[g.pack].name}`, s: 10 } : { k: "bad", t: `包布選錯：${PACK[g.pack]?.name || "未選"}`, d: `應選「${PACK[g.sc.pack].name}」`, s: 0 });
+  for (const n of list) {
+    const it = ITEM[n.id], tag = n.extra ? "（醫師追加）" : "";
+    if (n.count > 1) {
+      if (tot(C, n.id) >= n.count) { take1(n.id, n.dest); earned += n.pts; met++; rows.push({ k: "ok", t: `${it.name} ×${n.count}${tag}`, s: n.pts }) }
+      else rows.push({ k: "bad", t: `漏拿：${it.name} 需 ${n.count} 份${tag}`, d: `目前只有 ${tot(C, n.id)} 份`, s: 0, miss: it.name });
+      continue;
+    }
+    if (left[n.id]) {
+      const ok = has(n.id, n.dest); take1(n.id, n.dest); met++;
+      if (ok) { earned += n.pts; rows.push({ k: "ok", t: `${it.name}${tag}`, d: `放在${D[n.dest]}`, s: n.pts }) }
+      else { const s = Math.floor(n.pts / 2); earned += s; rows.push({ k: "warn", t: `${it.name}${tag}：位置錯誤`, d: `應放${D[n.dest]}`, s, wrong: it.name + "(位置)" }) }
+      continue;
+    }
+    const alt = (n.alts || []).find(a => left[a.id]);
+    if (alt) {
+      const ai = ITEM[alt.id], ok = has(alt.id, n.dest); take1(alt.id, n.dest); met++;
+      const s = ok ? alt.pts : Math.floor(alt.pts / 2); earned += s;
+      rows.push({ k: "warn", t: `${ai.name}${tag}：可接受，更好的選擇是 ${it.name}`, d: (alt.note || "") + (ok ? "" : `；且應放${D[n.dest]}`), s, better: it.name });
+      continue;
+    }
+    rows.push({ k: "bad", t: `漏拿：${it.name}${tag}`, d: n.note || `應放${D[n.dest]}`, s: 0, miss: it.name });
+  }
+  for (const id of Object.keys(left)) {
+    const it = ITEM[id], n = tot(left, id), why = g.sc.avoid?.[id];
+    if ((g.sc.neutral || []).includes(id)) { rows.push({ k: "neu", t: `${it.name}`, d: "依本單位流程不需準備，不計分", s: 0 }); continue }
+    if (why) { pen += 5 * n; rows.push({ k: "bad", t: `不適合：${it.name}`, d: why, s: -5 * n, wrong: it.name }) }
+    else if (it.cat === "縫線" && g.sc.order) { pen += 5 * n; rows.push({ k: "bad", t: `未依醫囑：${it.name}`, d: `醫囑縫線為 ${g.sc.order}`, s: -5 * n, wrong: it.name }) }
+    else if (list.some(x => x.id === id)) { pen += 2 * n; rows.push({ k: "warn", t: `重複準備：${it.name} 多 ${n} 份`, d: "避免浪費耗材", s: -2 * n, wrong: it.name + "(重複)" }) }
+    else { pen += 3 * n; rows.push({ k: "bad", t: `非必要：${it.name}`, d: "本處置用不到", s: -3 * n, wrong: it.name }) }
+  }
+  const bad = new Set();
+  for (const pl of g.placed) {
+    const it = ITEM[pl.id];
+    const dirty = pl.dest === "sterile" ? !it.sterile : (pl.dest === "cup" || pl.dest === "basin") ? !it.sterile && !it.pour : false;
+    if (dirty && !bad.has(pl.id)) { bad.add(pl.id); pen += 5; rows.push({ k: "bad", t: `污染無菌區：${it.name} 放入${D[pl.dest]}`, d: "外部非無菌，放入包內會污染無菌區，應放工作車", s: -5, wrong: it.name + "(污染)" }) }
+  }
+  const completion = Math.round(met / list.length * 100);
+  const secs = Math.round((Date.now() - g.start) / 1000);
+  const bonus = g.mode === "challenge" && completion >= 80 ? Math.floor(Math.max(0, g.limit - secs) / 10) : 0;
+  return { rows, list, max, earned, pen, bonus, score: Math.max(0, earned - pen) + bonus, completion, secs, packOk };
+}
+
+function finish(g) {
+  if (g.step !== "play") return; g.step = "done"; clearInterval(g.tick);
+  if (!g.pack) g.pack = "";
+  const r = evaluate(g);
+  const rec = { ts: Date.now(), name: player.name, staffId: player.id, unit: player.unit || "", mode: g.mode === "practice" ? "練習" : "挑戰", scenarioId: g.sc.id, scenario: g.sc.title, pack: PACK[g.pack]?.name || "未選", packOk: r.packOk, score: r.score, max: r.max, bonus: r.bonus, completion: r.completion, secs: r.secs, extra: !!g.extraOn, missing: r.rows.filter(x => x.miss).map(x => x.miss), wrong: r.rows.filter(x => x.wrong).map(x => x.wrong) };
+  const grp = k => r.rows.filter(x => x.k === k);
+  const li = x => `<li><span class="k-${x.k}">${x.k === "ok" ? "✓" : x.k === "warn" ? "△" : x.k === "neu" ? "–" : "✗"}</span><span>${esc(x.t)}${x.d ? `<small>${esc(x.d)}</small>` : ""}</span><span class="s k-${x.s > 0 ? "ok" : x.s < 0 ? "bad" : "mute"}">${x.s > 0 ? "+" : ""}${x.s}</span></li>`;
+  const key = r.list.map(n => `<li><span class="k-ok">•</span><span>${esc(ITEM[n.id].name)}${n.count > 1 ? ` ×${n.count}` : ""}${n.extra ? "（醫師追加）" : ""}<small>${n.alts?.length ? "可接受替代：" + esc(n.alts.map(a => ITEM[a.id].name).join("、")) : ""}</small></span><span class="tag${n.dest === "cart" ? " cart" : ""}">${D[n.dest]}</span></li>`).join("");
+  $("#resBox").innerHTML = `<h2 id="resT" tabindex="-1">${esc(g.sc.title)}・結果</h2><p class="note">${esc(player.name)}（${esc(player.id)}）・${rec.mode}模式</p>
+    <div class="score"><div><small>完成度</small><b>${r.completion}%</b><div class="meter"><i style="width:${r.completion}%"></i></div></div>
+      <div><small>總分</small><b>${r.score}</b><small>滿分 ${r.max}${r.bonus ? `・含時間加分 +${r.bonus}` : ""}</small></div>
+      <div><small>用時</small><b>${fmt(r.secs)}</b></div>
+      <div><small>扣分</small><b class="k-bad">${r.pen ? "-" + r.pen : 0}</b></div></div>
+    <div class="save" id="saveSt">儲存成績中…</div>
+    ${grp("bad").length ? `<h3>需要修正</h3><ul class="rl">${grp("bad").map(li).join("")}</ul>` : ""}
+    ${grp("warn").length ? `<h3>可以更好</h3><ul class="rl">${grp("warn").map(li).join("")}</ul>` : ""}
+    <h3>做對了</h3><ul class="rl">${grp("ok").map(li).join("") || "<li><span></span><span>—</span><span></span></li>"}</ul>
+    ${grp("neu").length ? `<h3>未計分</h3><ul class="rl">${grp("neu").map(li).join("")}</ul>` : ""}
+    <details><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700">查看標準答案</summary><ul class="rl">${key}</ul></details>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:end;margin-top:12px"><button type="button" id="rCopy">複製成績</button><button type="button" id="rMenu">回到選單</button><button class="pri" type="button" id="rAgain">再玩一次</button></div>`;
+  openM("#mRes"); $("#resBox").scrollTop = 0; $("#resT").focus();
+  $("#rAgain").onclick = () => { closeM("#mRes"); g.step = "play"; play(g) };
+  $("#rMenu").onclick = () => { closeM("#mRes"); setup(g.mode) };
+  $("#rCopy").onclick = async () => { try { await navigator.clipboard.writeText(`${rec.name}\t${rec.staffId}\t${rec.mode}\t${rec.scenario}\t${rec.score}/${rec.max}\t完成度${rec.completion}%\t${fmt(rec.secs)}\t漏:${rec.missing.join("、")}\t錯:${rec.wrong.join("、")}`); toast("已複製") } catch { toast("無法複製，請截圖") } };
+  saveRec(rec).then(t => $("#saveSt").textContent = t);
+}
+
+/* ---------- 儲存 ---------- */
+let DB = null, UID = null;
+const MAPS = [];
+const ready = (async () => {
+  try {
+    if (!window.claude?.use) {
+      if (CONFIG.sheetUrl) { const c = await loadSheetCfg(); if (c) { CFG = c; applyCfg() } }
+      else { const c = CAN_EDIT && LS.get("er-cfg", null); if (c) { CFG = c; applyCfg() } }
+      for (const m of MAPS) m.draw();
+      return;
+    }
+    const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+    if (user) CAN_EDIT = !!(await user.canEdit?.()) || !!(await user.isOwner?.());
+    if (db) {
+      DB = db;
+      try { const s = await db.doc("config/map").get(); if (s.exists) { CFG = JSON.parse(JSON.stringify(s.data())); CFG.items ||= {}; CFG.hotspots ||= {}; applyCfg() } } catch { }
+      if (user) UID = await user.id();
+    }
+  } catch { DB = null }
+  for (const m of MAPS) m.draw();
+})();
+async function saveRec(rec) {
+  const local = LS.get("er-records", []); local.push(rec); LS.set("er-records", local.slice(-300));
+  const msgs = [];
+  if (CONFIG.sheetUrl && EXT) {
+    try { await fetch(CONFIG.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(rec) }); msgs.push("已送出到 Google 試算表") } catch { msgs.push("Google 試算表送出失敗") }
+  }
+  await Promise.race([ready, new Promise(r => setTimeout(r, 4000))]);
+  if (DB && UID) {
+    try {
+      const ref = DB.doc("attempts/" + UID), snap = await ref.get();
+      const list = snap.exists ? [...(snap.data().list || [])] : [];
+      list.push(rec);
+      await ref.set({ list: list.slice(-400), updated: Date.now() });
+      msgs.push("✓ 成績已上傳到教育組後台");
+    } catch (e) { msgs.push("後台上傳失敗（" + (e?.message || "無權限") + "），成績已存在本機") }
+  } else if (!(CONFIG.sheetUrl && EXT)) msgs.push("目前未連線後台（未登入 Claude），成績只存在這台裝置；請按「複製成績」或截圖交給教育組。");
+  return msgs.join("；");
+}
+
+/* ---------- 成績統計 ---------- */
+let statQ = "";
+async function drawStats() {
+  const lead = $("#statLead"), body = $("#statBody");
+  lead.textContent = "載入中…";
+  await Promise.race([ready, new Promise(r => setTimeout(r, 6000))]);
+  let recs = null, src = "";
+  if (DB) {
+    try { const snap = await DB.collection("attempts").get(); recs = snap.docs.flatMap(d => d.data().list || []); src = "全體學員（後台資料）" } catch { recs = null }
+  }
+  if (!recs) { recs = LS.get("er-records", []); src = DB ? "僅本裝置紀錄（全體成績只有管理者可檢視）" : CONFIG.sheetUrl && EXT ? "僅本裝置紀錄（全體學員成績請看 Google 試算表）" : "僅本裝置紀錄（未連線後台）" }
+  recs = recs.filter(r => r && r.ts).sort((a, b) => b.ts - a.ts);
+  lead.textContent = `資料來源：${src}・共 ${recs.length} 筆`;
+  if (!recs.length) { body.innerHTML = `<div class="panel"><p>還沒有作答紀錄。完成一次練習或挑戰後，成績會出現在這裡。</p></div>`; return }
+  const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
+  const people = {}; for (const r of recs) { const p = people[r.staffId] ||= { name: r.name, unit: r.unit, n: 0, best: 0, comp: [], last: 0 }; p.n++; p.best = Math.max(p.best, r.score); p.comp.push(r.completion); p.last = Math.max(p.last, r.ts) }
+  const bySc = {}; for (const r of recs) (bySc[r.scenario] ||= []).push(r.completion);
+  const freq = k => { const m = {}; for (const r of recs) for (const x of r[k] || []) m[x] = (m[x] || 0) + 1; return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 8) };
+  const bars = (arr, unit, red, maxv) => arr.length ? `<div class="bars">${arr.map(([l, v]) => `<div class="brow"><span>${esc(l)}</span><span class="t"><i class="${red ? "r" : ""}" style="width:${v / (maxv || Math.max(...arr.map(a => a[1]))) * 100}%"></i></span><b>${v}${unit}</b></div>`).join("")}</div>` : `<p class="note">無資料</p>`;
+  const d = t => { const x = new Date(t); return `${x.getMonth() + 1}/${x.getDate()} ${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}` };
+  const shown = recs.filter(r => !statQ || (r.name + r.staffId + r.scenario + r.unit).toLowerCase().includes(statQ));
+  body.innerHTML = `
+    <div class="kpis"><div><small>學員人數</small><b>${Object.keys(people).length}</b></div><div><small>作答次數</small><b>${recs.length}</b></div>
+      <div><small>平均分數</small><b>${avg(recs.map(r => r.score))}</b></div><div><small>平均完成度</small><b>${avg(recs.map(r => r.completion))}%</b></div></div>
+    <div class="cols2">
+      <div class="panel"><h3 style="margin-top:0">各情境平均完成度</h3>${bars(Object.entries(bySc).map(([k, v]) => [k, avg(v)]), "%", false, 100)}</div>
+      <div class="panel"><h3 style="margin-top:0">最常漏拿</h3>${bars(freq("missing"), "次", true)}</div>
+      <div class="panel"><h3 style="margin-top:0">最常拿錯／放錯</h3>${bars(freq("wrong"), "次", true)}</div>
+    </div>
+    <div class="panel" style="margin-bottom:16px"><h3 style="margin-top:0">學員總覽</h3><div class="scroll"><table class="stack"><thead><tr><th>員編</th><th>姓名</th><th>次數</th><th>最佳分</th><th>平均完成度</th><th>最近作答</th></tr></thead><tbody>
+      ${Object.entries(people).map(([id, p]) => `<tr><td>${esc(id)}</td><td>${esc(p.name)}</td><td>${p.n}</td><td>${p.best}</td><td>${avg(p.comp)}%</td><td>${d(p.last)}</td></tr>`).join("")}</tbody></table></div></div>
+    <div class="panel"><div class="bar"><h3 style="margin:0">作答明細</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="sQ" placeholder="搜尋姓名、員編、情境" aria-label="搜尋作答明細" style="width:220px"><button type="button" id="sCsv">複製 CSV（可貼到 Excel）</button></div></div>
+      <div class="scroll"><table class="stack"><thead><tr><th>時間</th><th>員編</th><th>姓名</th><th>模式</th><th>情境</th><th>包布</th><th>分數</th><th>完成度</th><th>用時</th><th>漏拿／錯誤</th></tr></thead><tbody>
+      ${shown.slice(0, 300).map(r => `<tr><td>${d(r.ts)}</td><td>${esc(r.staffId)}</td><td>${esc(r.name)}</td><td>${esc(r.mode)}</td><td>${esc(r.scenario)}</td><td>${r.packOk ? "✓" : "✗ "}${esc(r.pack)}</td><td>${r.score}/${r.max}</td><td>${r.completion}%</td><td>${fmt(r.secs)}</td><td>${esc([...(r.missing || []), ...(r.wrong || [])].join("、"))}</td></tr>`).join("")}</tbody></table></div></div>`;
+  const q = $("#sQ"); q.value = statQ; q.oninput = () => { statQ = q.value.trim().toLowerCase(); const pos = q.selectionStart; drawStats().then(() => { const n = $("#sQ"); n.focus(); n.setSelectionRange(pos, pos) }) };
+  $("#sCsv").onclick = async () => {
+    const head = ["時間", "員編", "姓名", "模式", "情境", "包布", "包布正確", "分數", "滿分", "完成度%", "秒數", "漏拿", "錯誤"];
+    const cell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = [head, ...shown.map(r => [new Date(r.ts).toLocaleString(), r.staffId, r.name, r.mode, r.scenario, r.pack, r.packOk ? "是" : "否", r.score, r.max, r.completion, r.secs, (r.missing || []).join("、"), (r.wrong || []).join("、")])].map(a => a.map(cell).join(",")).join("\n");
+    try { await navigator.clipboard.writeText(csv); toast("已複製，可直接貼到 Excel") } catch { toast("無法複製") }
+  };
+}
+
+/* ---------- 學員視角 ---------- */
+function drawView() {
+  const b = $("#viewBtn"); b.hidden = !CAN_EDIT;
+  b.textContent = PREVIEW ? "回到管理者視角" : "學員視角";
+  b.setAttribute("aria-pressed", PREVIEW);
+  $("#pvBar").hidden = !PREVIEW;
+}
+$("#viewBtn").onclick = () => { PREVIEW = !PREVIEW; for (const m of MAPS) m.edit = false; for (const m of MAPS) m.draw(); drawView(); toast(PREVIEW ? "目前為學員視角：看不到編輯功能" : "已回到管理者視角") };
+
+/* ---------- 啟動 ---------- */
+const mapA = { m: makeMap($("#mapA"), "browse") }, mapB = { m: makeMap($("#mapB"), "pick") };
+MAPS.push(mapA.m, mapB.m);
+addEventListener("claude:export", e => e.detail?.setRows?.("#statBody table:last-of-type", LS.get("er-records", []).map(r => ({ 時間: new Date(r.ts).toLocaleString(), 員編: r.staffId, 姓名: r.name, 情境: r.scenario, 分數: r.score, 完成度: r.completion + "%" }))));
+function start(d) {
+  drawWho(); drawView(); ready.then(drawView); for (const m of MAPS) m.draw();
+  const h = location.hash.slice(1);
+  show(["map", "practice", "challenge", "stats"].includes(h) ? h : d?.view || "map");
+}
+window.claude?.hot?.snapshot?.(() => ({ view }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["map", "practice", "challenge", "stats"].includes(h) && h !== view) show(h) });
+}

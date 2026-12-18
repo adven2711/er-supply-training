@@ -1,0 +1,263 @@
+/* =========================================================
+   急診備物訓練站 — 可編輯設定檔
+   教育組可直接修改本檔：用物清單、地圖熱點、包布、情境與正確答案。
+   座標皆為「照片寬高的百分比」：[x, y, 寬, 高]
+   標示「待確認」者為依照片推測，請依單位實際名稱修正。
+   ========================================================= */
+
+/* 若遊戲放在 claude.ai 以外的網站（例如院內網站、GitHub Pages），
+   可把 Google Apps Script 網址填在這裡，成績會同步寫入 Google 試算表。 */
+window.CONFIG = {
+  sheetUrl: "https://script.google.com/macros/s/AKfycbzbx7RC-7reDsJqkpKNOJn27tgf98jUmu0EoiS6NqC7GXqmopi2jD8NkNyDPt7xiHpf/exec",          // 例："https://script.google.com/macros/s/xxxx/exec"
+  challengeSeconds: 180  // 挑戰模式預設秒數（情境可個別覆寫）
+};
+
+/* 照片 */
+window.PHOTOS = {
+  p11: { src: "img/p11.jpg", title: "外科備物區（全景）" },
+  p1:  { src: "img/p1.jpg",  title: "中央上櫃（外觀）" },
+  p2:  { src: "img/p2.jpg",  title: "上櫃：點滴輸液" },
+  p3:  { src: "img/p3.jpg",  title: "上櫃：各號無菌手套" },
+  p4:  { src: "img/p4.jpg",  title: "檯面：縫線／刀片架" },
+  p6:  { src: "img/p6.jpg",  title: "右側高櫃 A（外觀）" },
+  p5:  { src: "img/p5.jpg",  title: "高櫃 A：紗布敷料" },
+  p8:  { src: "img/p8.jpg",  title: "右側高櫃 B（外觀）" },
+  p7:  { src: "img/p7.jpg",  title: "高櫃 B：管路／布包" },
+  p9:  { src: "img/p9.jpg",  title: "左側上櫃 1：病人衣物" },
+  p10: { src: "img/p10.jpg", title: "左側上櫃 2：治療盤" },
+  p12: { src: "img/p12.jpg", title: "工作車：打開的傷口縫合包" }
+};
+
+/* 備物區域（地圖第一層）。root：該區域的全景照片；尚未提供照片者留空 */
+window.AREAS = [
+  { name: "外科備物區", root: "p11" },
+  { name: "外科治療車", root: "" },
+  { name: "重症備物區", root: "" },
+  { name: "R1 床旁櫃子", root: "" }
+];
+
+/* 用物目錄
+   sterile: true = 無菌包裝，可直接丟入無菌包布；false = 外部非無菌，應放工作車
+   crop: [照片, x, y, w, h]；沒有照片時用 icon 圖示 */
+window.ITEMS = [
+  // 縫線
+  { id: "n6", cat: "縫線", name: "Nylon 6-0", desc: "NC126，不可吸收單股尼龍線，3/8 圓反三角針 12mm。多用於臉部、眼瞼等需要美觀的部位。", sterile: true, crop: ["p4", 30, 29, 10, 15] },
+  { id: "n5", cat: "縫線", name: "Nylon 5-0", desc: "NC125，不可吸收尼龍線，12mm 針。臉部、手部細緻傷口。", sterile: true, crop: ["p4", 40, 29, 10, 15] },
+  { id: "n4", cat: "縫線", name: "Nylon 4-0", desc: "NC194，不可吸收尼龍線。四肢、頭皮以外一般皮膚傷口常用。", sterile: true, crop: ["p4", 53, 29, 10, 15] },
+  { id: "n3", cat: "縫線", name: "Nylon 3-0", desc: "NC263，不可吸收尼龍線，26mm 針。張力較大部位，如頭皮、背部、膝部。", sterile: true, crop: ["p4", 63, 29, 11, 15] },
+  { id: "n2", cat: "縫線", name: "Nylon 2-0", desc: "NC402，不可吸收尼龍線 75cm，40mm 針。常用於固定管路（如胸管）。", sterile: true, crop: ["p4", 74, 29, 10, 15] },
+  { id: "p6", cat: "縫線", name: "Plain 6-0", desc: "AH106，可吸收羊腸線（未處理）。用於黏膜、兒童不易拆線處。", sterile: true, crop: ["p4", 84, 29, 11, 15] },
+  { id: "c4", cat: "縫線", name: "Chromic 4-0", desc: "鉻製羊腸線，可吸收。口腔黏膜、會陰等。", sterile: true, crop: ["p4", 9, 45, 11, 16] },
+  { id: "c3", cat: "縫線", name: "Chromic 3-0", desc: "鉻製羊腸線，可吸收。", sterile: true, crop: ["p4", 20, 45, 10, 16] },
+  { id: "v5", cat: "縫線", name: "Vicryl 5-0", desc: "Coated VICRYL，可吸收合成線。皮下或細緻縫合。", sterile: true, crop: ["p4", 31, 45, 10, 16] },
+  { id: "v3", cat: "縫線", name: "Vicryl 3-0", desc: "Coated VICRYL，可吸收合成線。皮下深層縫合。", sterile: true, crop: ["p4", 41, 45, 10, 16] },
+  { id: "d3", cat: "縫線", name: "Dexon 3-0", desc: "可吸收合成線。皮下組織。", sterile: true, crop: ["p4", 52, 45, 10, 16] },
+  { id: "d4", cat: "縫線", name: "Dexon 4-0", desc: "可吸收合成線。", sterile: true, crop: ["p4", 62, 45, 11, 16] },
+  { id: "ps2", cat: "縫線", name: "Polysorb 2-0", desc: "可吸收合成線（Dexon 2-0 替代品）。", sterile: true, crop: ["p4", 74, 45, 10, 16] },
+  // 刀片
+  { id: "b11", cat: "刀片", name: "刀片 No.11", desc: "尖頭刀片。切開引流（I&D）、胸管皮膚切口。", sterile: true, crop: ["p4", 32, 70, 10, 22] },
+  { id: "b15", cat: "刀片", name: "刀片 No.15（待確認）", desc: "小圓頭刀片。清創、小切口。", sterile: true, crop: ["p4", 43, 70, 10, 22] },
+  { id: "b20", cat: "刀片", name: "刀片 No.20", desc: "大圓刀片。較大切口。", sterile: true, crop: ["p4", 54, 70, 10, 22] },
+  { id: "razor", cat: "其他", name: "剃刀", desc: "備皮用。非無菌，放工作車。", sterile: false, crop: ["p4", 37, 11, 30, 15] },
+  // 藥品／溶液
+  { id: "lido", pour: true, cat: "藥品溶液", name: "Lidocaine 2% 20mL", desc: "局部麻醉劑（Xylocaine）。藥瓶外部非無菌，放工作車，由醫師以無菌空針抽取。", sterile: false, crop: ["p4", 10, 29, 20, 15] },
+  { id: "ns500", pour: true, cat: "藥品溶液", name: "N/S 0.9% 500mL", desc: "生理食鹽水 500mL。傷口縫合時倒入彎盆，供沖洗傷口。", sterile: false, crop: ["p2", 0, 59, 45, 27] },
+  { id: "lr", pour: true, cat: "藥品溶液", name: "Lactated Ringer's 500mL", desc: "乳酸林格氏液，靜脈輸液用，非傷口處置用物。", sterile: false, crop: ["p2", 54, 62, 32, 25] },
+  { id: "ns20", pour: true, cat: "藥品溶液", name: "N/S 20mL 小瓶", desc: "生理食鹽水注射液 20mL（盒裝）。", sterile: false, crop: ["p10", 64, 44, 25, 10] },
+  { id: "pvi", pour: true, cat: "藥品溶液", name: "優碘（Povidone-iodine）", desc: "皮膚消毒。倒入包內小杯子（杯內先放棉球）。", sterile: false, icon: "bottle" },
+  // 注射
+  { id: "syr5", cat: "注射", name: "空針 5cc", desc: "傷口縫合包標準用物：抽取局部麻醉劑。撕開丟入包內。", sterile: true, icon: "syringe" },
+  { id: "ndl26", cat: "注射", name: "26 號針頭", desc: "傷口縫合包標準用物：局部麻醉注射用細針頭。撕開丟入包內。", sterile: true, icon: "needle" },
+  { id: "syr10", cat: "注射", name: "空針 10mL", desc: "抽取局部麻醉劑。無菌包裝，可撕開丟入無菌區。", sterile: true, icon: "syringe" },
+  { id: "ndl18", cat: "注射", name: "抽藥針 18G", desc: "粗針頭，抽藥用。", sterile: true, icon: "needle" },
+  { id: "ndl25", cat: "注射", name: "注射針頭（Sterican）", desc: "細針頭，局部麻醉注射用。", sterile: true, crop: ["p5", 82, 55, 11, 8] },
+  // 敷料
+  { id: "g44", cat: "敷料", name: "4×4 紗布", desc: "無菌紗布，擦拭、覆蓋傷口。", sterile: true, crop: ["p5", 46, 48, 14, 11] },
+  { id: "g33", cat: "敷料", name: "3×3 紗布", desc: "較小的無菌紗布。", sterile: true, crop: ["p5", 60, 48, 14, 11] },
+  { id: "tang", cat: "敷料", name: "燙紗", desc: "高溫滅菌紗布包（大）。大面積傷口覆蓋。", sterile: true, crop: ["p5", 5, 13, 44, 17] },
+  { id: "bd4", cat: "敷料", name: "燙傷繃帶 4 吋", desc: "包紮用，非無菌區用物。", sterile: false, crop: ["p5", 19, 46, 14, 13] },
+  { id: "roll", cat: "敷料", name: "紗布繃帶／彈繃（待確認）", desc: "包紮固定用，放工作車。", sterile: false, crop: ["p5", 9, 67, 22, 13] },
+  { id: "cball", cat: "敷料", name: "棉球", desc: "沾消毒液消毒皮膚（無菌棉球）。", sterile: true, crop: ["p5", 32, 75, 13, 16] },
+  { id: "cstick", cat: "敷料", name: "棉棒", desc: "無菌棉棒，消毒或擦拭。", sterile: true, crop: ["p5", 49, 63, 30, 26] },
+  { id: "ent", cat: "敷料", name: "ENT 棉棒", desc: "細長棉棒，耳鼻喉或細小腔隙使用。", sterile: true, crop: ["p5", 83, 48, 9, 9] },
+  { id: "vas", cat: "敷料", name: "凡士林紗布", desc: "不沾黏敷料。胸管傷口密封、引流口覆蓋。", sterile: true, icon: "pack" },
+  { id: "iodg", cat: "敷料", name: "優紗（碘仿紗條）", desc: "膿瘍切開後填塞（packing）用。", sterile: true, icon: "pack" },
+  { id: "penrose", cat: "敷料", name: "Penrose 引流管", desc: "軟式引流管，切開引流後放置。", sterile: true, icon: "tube" },
+  // 手套
+  { id: "gl55", cat: "手套", name: "無菌手套 5½", desc: "MEDI-GRIP 無粉乳膠無菌手套。放工作車，由醫師自行戴上。", sterile: false, crop: ["p3", 66, 25, 27, 24] },
+  { id: "gl6", cat: "手套", name: "無菌手套 6", desc: "MEDI-GRIP 無菌手套 6 號。", sterile: false, crop: ["p3", 26, 26, 25, 24] },
+  { id: "gl65", cat: "手套", name: "無菌手套 6½", desc: "MEDI-GRIP 無菌手套 6½ 號。", sterile: false, crop: ["p3", 47, 56, 24, 29] },
+  { id: "gl7", cat: "手套", name: "無菌手套 7", desc: "MEDI-GRIP 無菌手套 7 號。", sterile: false, crop: ["p3", 25, 56, 22, 29] },
+  { id: "gl75", cat: "手套", name: "無菌手套 7½", desc: "MEDI-GRIP 無菌手套 7½ 號。", sterile: false, crop: ["p3", 0, 56, 25, 29] },
+  { id: "gl8", cat: "手套", name: "無菌手套 8", desc: "MEDI-GRIP 無菌手套 8 號。", sterile: false, crop: ["p3", 2, 26, 24, 24] },
+  // 布單／包
+  { id: "hole", cat: "布單管路", name: "洞巾（待確認）", desc: "中央有洞的無菌布單，鋪於傷口周圍。", sterile: true, crop: ["p7", 59, 66, 31, 20] },
+  { id: "towel", cat: "布單管路", name: "治療巾（待確認）", desc: "無菌布單，擴大無菌範圍。", sterile: true, crop: ["p7", 15, 72, 18, 13] },
+  { id: "goldnh", cat: "器械", name: "金把（持針器）", desc: "金色握把的細緻持針器。只有縫 5-0、6-0 細線或小傷口時才丟入包內。", sterile: true, icon: "clamp" },
+  { id: "kelly", cat: "布單管路", name: "彎型止血鉗 Kelly", desc: "胸管置放時鈍性分離肋間組織。", sterile: true, icon: "clamp" },
+  { id: "ct28", cat: "布單管路", name: "胸管 28Fr", desc: "成人氣胸／血胸引流。", sterile: true, icon: "tube" },
+  { id: "cbot", cat: "布單管路", name: "胸瓶（引流瓶）", desc: "連接胸管的密閉引流系統，放工作車／床旁。", sterile: false, icon: "bottle" },
+  { id: "foley", cat: "布單管路", name: "Foley 導尿管", desc: "導尿用。", sterile: true, crop: ["p7", 22, 45, 14, 14] },
+  { id: "ng", cat: "布單管路", name: "N-G tube 16/18 號", desc: "鼻胃管。", sterile: true, crop: ["p7", 36, 47, 14, 13] }
+];
+
+/* 備物區地圖熱點
+   go: 點擊後切換到另一張照片；item: 點擊後放大並顯示用物說明 */
+window.HOTSPOTS = {
+  p11: [
+    { box: [0, 10, 13, 31], label: "左側上櫃 1（病人衣物）", go: "p9" },
+    { box: [13, 13, 12, 28], label: "左側上櫃 2（治療盤）", go: "p10" },
+    { box: [33, 27, 31, 15], label: "中央上櫃", go: "p1" },
+    { box: [43, 44, 11, 8], label: "縫線／刀片架", go: "p4" },
+    { box: [64, 22, 17, 40], label: "右側高櫃 B", go: "p8" },
+    { box: [81, 5, 19, 65], label: "右側高櫃 A", go: "p6" }
+  ],
+  p1: [
+    { box: [5, 18, 22, 65], label: "各號無菌手套", go: "p3" },
+    { box: [27, 18, 68, 65], label: "Sodium Chloride／Lactated Ringer's", go: "p2" }
+  ],
+  p6: [
+    { box: [1, 1, 48, 95], label: "燙紗、各式紗布、燙傷繃帶、棉球", go: "p5" },
+    { box: [51, 1, 47, 95], label: "Penrose、Finger splint（內部照片待提供）" }
+  ],
+  p8: [
+    { box: [1, 1, 48, 95], label: "N-G tube、Foley、縫合包、換藥碗", go: "p7" },
+    { box: [51, 1, 47, 95], label: "治療巾、洞巾", go: "p7" }
+  ],
+  p2: [{ item: "ns500" }, { item: "lr" }],
+  p3: [{ item: "gl8" }, { item: "gl6" }, { item: "gl55" }, { item: "gl75" }, { item: "gl7" }, { item: "gl65" }],
+  p4: [
+    { item: "lido" }, { item: "n6" }, { item: "n5" }, { item: "n4" }, { item: "n3" }, { item: "n2" }, { item: "p6" },
+    { item: "c4" }, { item: "c3" }, { item: "v5" }, { item: "v3" }, { item: "d3" }, { item: "d4" }, { item: "ps2" },
+    { item: "b11" }, { item: "b15" }, { item: "b20" }, { item: "razor" }
+  ],
+  p5: [
+    { item: "tang" }, { item: "bd4" }, { item: "g44" }, { item: "g33" }, { item: "ent" }, { item: "ndl25" },
+    { item: "roll" }, { item: "cball" }, { item: "cstick" }
+  ],
+  p7: [
+    { box: [4, 21, 43, 14], label: "檢體／抽痰收集罐（待確認）" },
+    { box: [8, 43, 15, 12], label: "Foley bag 尿袋" },
+    { item: "foley" }, { item: "ng" },
+    { box: [48, 40, 16, 21], label: "縫合包（器械）", info: "已滅菌的縫合器械包。備包時請確認器械支數是否缺少，如有缺少立即告知當班組長。" },
+    { box: [73, 44, 17, 14], label: "綠色包布" },
+    { item: "towel" }, { box: [31, 66, 17, 18], label: "藍色包布（待確認）" }, { item: "hole" }
+  ],
+  p9: [
+    { box: [8, 42, 40, 10], label: "病人衣服（成人）" },
+    { box: [33, 73, 35, 13], label: "病人衣服（成人）" },
+    { box: [63, 73, 32, 12], label: "綠色隔離衣（待確認）" }
+  ],
+  p10: [
+    { box: [2, 47, 70, 12], label: "治療盤" },
+    { item: "ns20" },
+    { box: [0, 56, 29, 13], label: "夾鏈袋（藥袋）" }
+  ],
+  p12: [
+    { box: [0, 30, 32, 25], label: "綠色洞巾", info: "包內的無菌洞巾，鋪在傷口周圍。" },
+    { box: [33, 16, 20, 30], label: "持針器、止血鉗、剪刀", info: "縫合包基本器械：持針器夾持縫針、止血鉗、線剪。請確認支數。" },
+    { box: [43, 5, 20, 18], label: "量杯 ×2", info: "盛裝優碘、生理食鹽水。" },
+    { box: [34, 41, 30, 32], label: "彎盆", info: "放置污物、紗布或沖洗液。" },
+    { box: [37, 30, 16, 16], label: "滅菌指示帶", info: "確認顏色已變化，表示包布已完成滅菌。" },
+    { box: [67, 21, 15, 53], label: "有齒鑷／無齒鑷", info: "夾持組織與敷料。" }
+  ]
+};
+
+/* 包布種類
+   photo：打開後顯示的內部照片；zones：包布照片上的可放置區（其餘位置＝包內） */
+const SUTURE_ZONES = [
+  { id: "cup", name: "小杯子", box: [43, 4, 20, 20] },
+  { id: "basin", name: "彎盆", box: [34, 41, 30, 33] }
+];
+window.PACKS = [
+  { id: "suture", name: "傷口縫合包（小縫合包）", photo: "p12", zones: SUTURE_ZONES, contents: "持針器、止血鉗、剪刀、有齒／無齒鑷、小杯子 ×2、彎盆、洞巾" },
+  { id: "incision", name: "切開縫合包", photo: "p12", zones: SUTURE_ZONES, pending: true, contents: "內部照片待提供（暫以縫合包照片示意）" },
+  { id: "chest", name: "胸管置放包", photo: "p12", zones: SUTURE_ZONES, pending: true, contents: "內部照片待提供（暫以縫合包照片示意）" }
+];
+
+/* 放置位置：sterile 包內／cup 小杯子／basin 彎盆／cart 工作車 */
+window.DESTS = { sterile: "包內", cup: "小杯子", basin: "彎盆", cart: "工作車" };
+
+/* 情境與正確答案
+   required：{ id, dest, pts, alts:[{id, pts, note}] }
+   order：醫囑縫線（選了其他縫線會提示「未依醫囑」）
+   avoid：選了會扣分的用物與原因；neutral：不計分也不扣分
+   extra：挑戰模式醫師追加 { at: 經過時間比例, say, items:[同 required，extraCount: 需要多一份] } */
+const GLOVES = ["gl55", "gl6", "gl65", "gl7", "gl75", "gl8"];
+const SUTURE_BASE = [
+  { id: "syr5", dest: "sterile", pts: 10, alts: [{ id: "syr10", pts: 5, note: "傷口縫合包流程使用 5cc 空針" }] },
+  { id: "ndl26", dest: "sterile", pts: 10, alts: [{ id: "ndl25", pts: 5, note: "流程使用 26 號針頭" }] },
+  { id: "g33", dest: "sterile", pts: 10, alts: [{ id: "g44", pts: 5, note: "流程使用 3×3 紗布" }] },
+  { id: "cball", dest: "cup", pts: 10 },
+  { id: "pvi", dest: "cup", pts: 10 },
+  { id: "ns500", dest: "basin", pts: 10, alts: [{ id: "ns20", pts: 5, note: "沖洗用量建議用 N/S 500mL" }] }
+];
+const SUTURE_AVOID = {
+  lr: "Lactated Ringer's 為靜脈輸液，不用於傷口沖洗",
+  b20: "單純縫合不需刀片", ct28: "與本處置無關", foley: "與本處置無關", ng: "與本處置無關", penrose: "與本處置無關"
+};
+const NO_GOLD = "金把只在縫 5-0、6-0 或小傷口時才給";
+window.SCENARIOS = [
+  {
+    id: "leg-lac", pack: "suture", title: "小腿撕裂傷縫合", order: "Nylon 4-0",
+    story: "24 歲女性，機車車禍後左小腿前側一處 2 公分撕裂傷，傷口乾淨、無骨折。醫師要在床邊縫合。醫囑縫線：Nylon 4-0。",
+    required: [{ id: "n4", dest: "sterile", pts: 20 }, ...SUTURE_BASE],
+    avoid: { ...SUTURE_AVOID, goldnh: NO_GOLD + "，4-0 不需要" },
+    neutral: ["lido", ...GLOVES],
+    extra: { at: 0.4, say: "醫師：旁邊還有一個小傷口，再給我一條 Nylon 5-0。", items: [{ id: "n5", dest: "sterile", pts: 10 }, { id: "goldnh", dest: "sterile", pts: 10, note: "追加 5-0 縫線，要一起給金把" }] }
+  },
+  {
+    id: "face-lac", pack: "suture", title: "兒童額頭撕裂傷", order: "Nylon 6-0",
+    story: "5 歲男童跌倒撞到桌角，額頭一處 1.5 公分撕裂傷。醫師要縫合，希望疤痕越小越好。醫囑縫線：Nylon 6-0。",
+    required: [{ id: "n6", dest: "sterile", pts: 20 }, { id: "goldnh", dest: "sterile", pts: 15 }, ...SUTURE_BASE],
+    avoid: { ...SUTURE_AVOID },
+    neutral: ["lido", ...GLOVES],
+    extra: { at: 0.4, say: "醫師：孩子很躁動，麻藥可能要分次打，再給我一個 26 號針頭。", items: [{ id: "ndl26", dest: "sterile", pts: 10, extraCount: true }] }
+  },
+  {
+    id: "finger-lac", pack: "suture", title: "手指切割傷", order: "Nylon 5-0",
+    story: "30 歲男性廚師，切菜時割傷左手食指，傷口 1 公分、已加壓止血。醫囑縫線：Nylon 5-0。",
+    required: [{ id: "n5", dest: "sterile", pts: 20 }, { id: "goldnh", dest: "sterile", pts: 15 }, ...SUTURE_BASE],
+    avoid: { ...SUTURE_AVOID },
+    neutral: ["lido", ...GLOVES],
+    extra: { at: 0.4, say: "醫師：血有點滲，再多給我一包 3×3 紗布。", items: [{ id: "g33", dest: "sterile", pts: 10, extraCount: true }] }
+  },
+  {
+    id: "abscess", pack: "incision", title: "背部膿瘍切開引流（範例待確認）",
+    story: "45 歲男性，背部紅腫熱痛一週，觸診有波動感約 3 公分。醫師要做切開引流（I&D）。",
+    required: [
+      { id: "b11", dest: "sterile", pts: 15, alts: [{ id: "b15", pts: 8, note: "I&D 切口以尖頭 No.11 為首選" }] },
+      { id: "syr5", dest: "sterile", pts: 10, alts: [{ id: "syr10", pts: 8 }] },
+      { id: "ndl26", dest: "sterile", pts: 10 },
+      { id: "g44", dest: "sterile", pts: 10 },
+      { id: "iodg", dest: "sterile", pts: 15, alts: [{ id: "vas", pts: 5, note: "膿瘍腔填塞以優紗為主" }] },
+      { id: "cball", dest: "cup", pts: 5 },
+      { id: "pvi", dest: "cup", pts: 10 },
+      { id: "ns500", dest: "basin", pts: 10 }
+    ],
+    avoid: { n6: "膿瘍切開後通常不縫合", n5: "膿瘍切開後通常不縫合", n4: "膿瘍切開後通常不縫合，避免包住感染", b20: "切口小，不需大刀片", lr: "靜脈輸液，不用於傷口沖洗", ct28: "與本處置無關" },
+    neutral: ["lido", ...GLOVES],
+    extra: { at: 0.35, say: "醫師：膿腔比想像中深，幫我準備一條 Penrose 引流管。", items: [{ id: "penrose", dest: "sterile", pts: 10 }] }
+  },
+  {
+    id: "chest-tube", pack: "chest", title: "氣胸胸管置放（範例待確認）",
+    story: "32 歲男性，突發胸痛、呼吸喘，胸部 X 光顯示右側大量氣胸。醫師要在床邊置放胸管。",
+    required: [
+      { id: "ct28", dest: "sterile", pts: 15 },
+      { id: "b11", dest: "sterile", pts: 10, alts: [{ id: "b15", pts: 6, note: "胸管皮膚切口較常用 No.11" }] },
+      { id: "kelly", dest: "sterile", pts: 10 },
+      { id: "n2", dest: "sterile", pts: 10, alts: [{ id: "ps2", pts: 3, note: "固定胸管需不可吸收線" }, { id: "n3", pts: 5, note: "固定胸管以 2-0 較牢靠" }] },
+      { id: "vas", dest: "sterile", pts: 10 },
+      { id: "syr10", dest: "sterile", pts: 5 },
+      { id: "g44", dest: "sterile", pts: 5 },
+      { id: "pvi", dest: "cup", pts: 5 },
+      { id: "lido", dest: "cart", pts: 10 },
+      { id: "cbot", dest: "cart", pts: 15 }
+    ],
+    avoid: { n6: "太細，無法固定胸管", p6: "可吸收羊腸線，無法固定胸管", foley: "與本處置無關", ng: "與本處置無關", lr: "本處置不需要" },
+    neutral: [...GLOVES],
+    extra: { at: 0.35, say: "醫師：病人比較壯，再幫我拿一瓶 Lidocaine。", items: [{ id: "lido", dest: "cart", pts: 5, extraCount: true }] }
+  }
+];
+
+window.PRESET_CFG = {"hotspots":{"p1":[{"box":[5,18,42.2,66.7],"go":"p3","label":"各號無菌手套"},{"box":[47.5,17.5,47.2,67.1],"go":"p2","label":"點滴"}],"p10":[{"box":[2,47,70,12],"label":"治療盤"},{"box":[0,56,29,13],"info":"各號的夾鏈袋","label":"夾鏈袋"},{"box":[28.2,70.7,45.3,13.4],"info":"感染病人、需更換壓脈帶時使用","label":"壓脈帶"}],"p11":[{"box":[0,10,13,31],"go":"p9","label":"左側上櫃 1"},{"box":[13,13,12,28],"go":"p10","label":"左側上櫃 2"},{"box":[33,27,31,15],"go":"p1","label":"中央上櫃"},{"box":[43,44,11,8],"go":"p4","label":"縫線／刀片架"},{"box":[64,22,13.1,33.8],"go":"p8","label":"右側高櫃 2"},{"box":[80.6,9.4,19.2,55.9],"go":"p6","label":"右側高櫃 1"},{"item":"umxt7sgdi"},{"box":[14.7,50.8,20.3,23.5],"info":"","label":"製冰機"}],"p9":[{"box":[8,42,40,10],"info":"","label":"病人衣服（小兒）"},{"box":[33,73,35,13],"info":"","label":"病人衣服（成人）"},{"box":[63,73,32,12],"info":"手術病人需戴髮帽","label":"手術帽"},{"item":"umxt7lxgb"}]},"items":{"umxt7lxgb":{"cat":"其他","crop":["p9",2.1,65.3,29.6,21.1],"desc":"可提供給病人裝換下的衣物","name":"亞東袋子","pour":false,"sterile":false},"umxt7sgdi":{"cat":"其他","crop":["p11",6.1,42.5,18.3,6.3],"desc":"放置病人殘肢","name":"殘肢放置盒","pour":false,"sterile":false}},"updated":1797612967346};
