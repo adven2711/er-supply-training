@@ -60,7 +60,7 @@ $("#whoForm").addEventListener("submit", e => {
   e.preventDefault();
   const name = $("#pName").value.trim(), id = $("#pId").value.trim();
   if (!name || !id) { $("#whoErr").textContent = "請填寫姓名與員工編號"; return }
-  player = { name, id }; LS.set("er-player", player); drawWho(); closeM("#mWho");
+  player = { name, id }; LS.set("er-player", player); drawWho(); closeM("#mWho"); if (view === "stats" && !afterWho) drawStats();
   const f = afterWho; afterWho = null; f && f();
 });
 
@@ -561,6 +561,11 @@ async function drawStats() {
   }
   if (!recs) { recs = LS.get("er-records", []); src = DB ? "僅本裝置紀錄（全體成績只有管理者可檢視）" : CONFIG.sheetUrl && EXT ? "僅本裝置紀錄（全體學員成績請看 Google 試算表）" : "僅本裝置紀錄（未連線後台）" }
   recs = recs.filter(r => r && r.ts).sort((a, b) => b.ts - a.ts);
+  const admin = CAN_EDIT && !PREVIEW;
+  if (!admin) {
+    if (!player) { lead.textContent = "請先輸入姓名與員工編號，才能查看自己的成績。"; body.innerHTML = `<div class="panel"><button class="pri" type="button" id="sWho">輸入學員資料</button></div>`; $("#sWho").onclick = () => askWho(drawStats); return }
+    recs = recs.filter(r => r.staffId === player.id); src = `${player.name}（${player.id}）的個人成績`;
+  }
   lead.textContent = `資料來源：${src}・共 ${recs.length} 筆`;
   if (!recs.length) { body.innerHTML = `<div class="panel"><p>還沒有作答紀錄。完成一次練習或挑戰後，成績會出現在這裡。</p></div>`; return }
   const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
@@ -571,14 +576,14 @@ async function drawStats() {
   const d = t => { const x = new Date(t); return `${x.getMonth() + 1}/${x.getDate()} ${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}` };
   const shown = recs.filter(r => !statQ || (r.name + r.staffId + r.scenario + r.unit).toLowerCase().includes(statQ));
   body.innerHTML = `
-    <div class="kpis"><div><small>學員人數</small><b>${Object.keys(people).length}</b></div><div><small>作答次數</small><b>${recs.length}</b></div>
+    <div class="kpis">${admin ? `<div><small>學員人數</small><b>${Object.keys(people).length}</b></div>` : ""}<div><small>作答次數</small><b>${recs.length}</b></div>
       <div><small>平均分數</small><b>${avg(recs.map(r => r.score))}</b></div><div><small>平均完成度</small><b>${avg(recs.map(r => r.completion))}%</b></div></div>
     <div class="cols2">
       <div class="panel"><h3 style="margin-top:0">各情境平均完成度</h3>${bars(Object.entries(bySc).map(([k, v]) => [k, avg(v)]), "%", false, 100)}</div>
       <div class="panel"><h3 style="margin-top:0">最常漏拿</h3>${bars(freq("missing"), "次", true)}</div>
       <div class="panel"><h3 style="margin-top:0">最常拿錯／放錯</h3>${bars(freq("wrong"), "次", true)}</div>
     </div>
-    <div class="panel" style="margin-bottom:16px"><h3 style="margin-top:0">學員總覽</h3><div class="scroll"><table class="stack"><thead><tr><th>員編</th><th>姓名</th><th>次數</th><th>最佳分</th><th>平均完成度</th><th>最近作答</th></tr></thead><tbody>
+    <div class="panel" style="margin-bottom:16px" ${admin ? "" : "hidden"}><h3 style="margin-top:0">學員總覽</h3><div class="scroll"><table class="stack"><thead><tr><th>員編</th><th>姓名</th><th>次數</th><th>最佳分</th><th>平均完成度</th><th>最近作答</th></tr></thead><tbody>
       ${Object.entries(people).map(([id, p]) => `<tr><td>${esc(id)}</td><td>${esc(p.name)}</td><td>${p.n}</td><td>${p.best}</td><td>${avg(p.comp)}%</td><td>${d(p.last)}</td></tr>`).join("")}</tbody></table></div></div>
     <div class="panel"><div class="bar"><h3 style="margin:0">作答明細</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="sQ" placeholder="搜尋姓名、員編、情境" aria-label="搜尋作答明細" style="width:220px"><button type="button" id="sCsv">複製 CSV（可貼到 Excel）</button></div></div>
       <div class="scroll"><table class="stack"><thead><tr><th>時間</th><th>員編</th><th>姓名</th><th>模式</th><th>情境</th><th>包布</th><th>分數</th><th>完成度</th><th>用時</th><th>漏拿／錯誤</th></tr></thead><tbody>
@@ -598,6 +603,8 @@ function drawView() {
   b.textContent = PREVIEW ? "回到管理者視角" : "學員視角";
   b.setAttribute("aria-pressed", PREVIEW);
   $("#pvBar").hidden = !PREVIEW;
+  document.querySelector('nav button[data-v=stats]').textContent = $("#statH").textContent = CAN_EDIT && !PREVIEW ? "成績統計" : "我的成績";
+  if (view === "stats") drawStats();
 }
 $("#viewBtn").onclick = () => { PREVIEW = !PREVIEW; for (const m of MAPS) m.edit = false; for (const m of MAPS) m.draw(); drawView(); toast(PREVIEW ? "目前為學員視角：看不到編輯功能" : "已回到管理者視角") };
 

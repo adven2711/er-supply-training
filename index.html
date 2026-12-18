@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>急診備物訓練站</title>
+<title>急診備物王</title>
 <meta name="claude:search" content="護理教育用的醫療備物小遊戲。學員可在備物區照片地圖上點擊用物放大認識，並在練習或限時挑戰模式中依臨床情境選擇包布，再到備物區照片拿取縫線、空針、紗布等用物，放進包內、小杯子、彎盆或工作車，完成後顯示完成度、分數與錯誤說明。另有成績統計頁供教育組檢視。類似模擬備物、無菌技術訓練的互動遊戲。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -204,7 +204,7 @@ th{font-size:13px;color:var(--mute)}
   <div class="top">
     <div class="brand">
       <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect x="2" y="8" width="40" height="28" rx="5" fill="#fff"/><rect x="2" y="8" width="40" height="8" rx="4" fill="#e0352b"/><path d="M22 19v13M15.5 25.5h13" stroke="#0e5a5c" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="40" r="3" fill="#fff"/><circle cx="34" cy="40" r="3" fill="#fff"/></svg>
-      <div><h1>急診備物訓練站</h1><small>外科備物區・包布準備・無菌技術</small></div>
+      <div><h1>急診備物王</h1><small>外科備物區・包布準備・無菌技術</small></div>
     </div>
     <div class="who"><button id="viewBtn" type="button" hidden aria-pressed="false">學員視角</button><span id="whoTxt">尚未登入學員</span><button id="whoBtn" type="button">輸入學員資料</button></div>
   </div>
@@ -228,7 +228,7 @@ th{font-size:13px;color:var(--mute)}
   <section class="view" id="v-challenge"></section>
 
   <section class="view" id="v-stats">
-    <h2>成績統計</h2>
+    <h2 id="statH">成績統計</h2>
     <p class="lead" id="statLead">載入中…</p>
     <div id="statBody"></div>
   </section>
