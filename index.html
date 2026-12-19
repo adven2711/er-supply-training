@@ -77,6 +77,11 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0 0 6px}
 .bags .bimg{display:block;width:100%;aspect-ratio:4/3;border-radius:10px;background:#ddd center/cover;margin-bottom:4px}
 #bStage{max-width:560px;margin:6px 0 10px}#bStage.drawing{cursor:crosshair;touch-action:none}
 #mBag [data-zone][aria-pressed=true]{background:var(--teal);color:#fff}
+.basket{display:grid;gap:6px;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.brow2{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.brow2 span{flex:1 1 90px;font-weight:600}
+.brow2 button{min-height:36px;padding:4px 10px;font-size:14px}
+.brow2 .crop,.brow2 .ico{flex:none;width:36px!important;height:36px!important;border-radius:8px}
+.pcnt{font-weight:700;margin-inline-start:auto}
 .addc{border:2px dashed var(--line);background:transparent;place-content:center;text-align:center}
 .addc b{color:var(--teal)}
 #mAns fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px;display:grid;gap:8px}
@@ -299,7 +304,7 @@ th{font-size:13px;color:var(--mute)}
 </div>
 
 <div class="modal" id="mPick" role="dialog" aria-modal="true" aria-labelledby="pickT"><div class="box full">
-  <div class="pickhead"><b id="pickT">備物區・點用物拿取</b><span class="timer" id="pickTm"></span><button type="button" class="sec" data-close>回到包布</button></div>
+  <div class="pickhead"><b id="pickT">備物區・點用物加入清單</b><span class="pcnt" id="pickCnt"></span><span class="timer" id="pickTm"></span><button type="button" class="sec" id="pickBack" data-close>回到包布</button></div>
   <div id="mapB"></div>
 </div></div>
 

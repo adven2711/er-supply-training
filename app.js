@@ -222,7 +222,7 @@ function showInfo(it, onTake) {
   $("#infoTags").innerHTML = (it.cat ? `<span class="tag">${esc(it.cat)}</span>` : "") + (onTake ? "" : it.pour ? `<span class="tag cart">液體：倒入小杯子／彎盆</span>` : it.sterile === true ? `<span class="tag">無菌：可丟入包內</span>` : it.sterile === false ? `<span class="tag cart">非無菌：放工作車</span>` : "");
   $("#infoD").textContent = onTake && PICK?.mode === "challenge" ? "挑戰模式不顯示用法說明，請依情境判斷。" : it.desc || "";
   const act = $("#infoAct");
-  act.innerHTML = onTake ? `<button type="button" data-close>放回去</button><button class="pri" type="button" id="takeBtn">拿取這個用物</button>` : "";
+  act.innerHTML = onTake ? `<button type="button" data-close>放回去</button><button class="pri" type="button" id="takeBtn">加入用物清單</button>` : "";
   if (onTake) $("#takeBtn").onclick = () => { closeM("#mInfo"); onTake(it.id) };
   openM("#mInfo");
 }
@@ -545,7 +545,7 @@ function setup(mode) {
 function need(f) { player ? f() : askWho(f) }
 
 function play(g) {
-  g.step = "play"; g.placed = []; g.hand = null; g.extraOn = false; g.start = Date.now(); g.limit = g.sc.timeLimit || CONFIG.challengeSeconds;
+  g.step = "play"; g.placed = []; g.hand = null; g.basket = []; g.extraOn = false; g.start = Date.now(); g.limit = g.sc.timeLimit || CONFIG.challengeSeconds;
   g.bag = null;
   const M = g.mode, el = $("#v-" + M);
   const admin = CAN_EDIT && !PREVIEW && M === "practice";
@@ -562,7 +562,7 @@ function play(g) {
       <div style="display:grid;gap:12px;align-content:start">
         <div class="hand" id="hand-${M}"></div>
         <div class="zone tray" data-z="cart" id="cart-${M}"><h3>工作車（非無菌區）</h3><div class="chips"></div></div>
-        <p class="legend">拿到用物後：點包布上的<b>小杯子</b>、<b>彎盆</b>或其他位置（包內）放下，或點<b>工作車</b>。點已放好的用物可以拿回來。</p>
+        <p class="legend">到備物區把用物<b>加入清單</b>，回來後在清單選<b>放工作車</b>或<b>無菌放入</b>（再點包布上的小杯子、彎盆或包內放下）。點已放好的用物可拿回清單。</p>
       </div>
     </div>`;
   el.querySelector(".quit").onclick = () => { clearInterval(g.tick); setup(M) };
@@ -601,18 +601,19 @@ function drawPack(g) {
   cart.innerHTML = cs.map(([pl, i]) => `<button type="button" class="chip" data-i="${i}">${mini(ITEM[pl.id])}${esc(ITEM[pl.id].name)}</button>`).join("") || `<span class="note" style="color:inherit;opacity:.8">${g.hand ? "點這裡把手上的用物放到工作車" : "非無菌或由醫師自取的用物放這裡"}</span>`;
   for (const c of cart.querySelectorAll(".chip")) { c.style.cssText = "cursor:pointer"; c.querySelector(".crop,.ico").style.cssText += ";width:32px;height:32px"; c.onclick = () => pickBack(g, +c.dataset.i) }
   const h = $(`#hand-${M}`), it = g.hand && ITEM[g.hand];
-  h.innerHTML = (it ? `<div class="now">${mini(it)}<div style="flex:1"><b>手上：${esc(it.name)}</b><div class="note">點包布上的位置放下，或放工作車</div></div></div>
-      <div style="display:flex;gap:8px"><button type="button" class="putCart" style="flex:1">放工作車</button><button type="button" class="putBack" style="flex:1">放回架上</button></div>`
-    : `<div class="now empty"><span class="note">手上沒有用物。請到備物區拿取。</span></div>`) +
+  h.innerHTML = (it ? `<div class="now">${mini(it)}<div style="flex:1"><b>無菌放入：${esc(it.name)}</b><div class="note">請點包布上的位置（小杯子、彎盆或包內）放下</div></div></div>
+      <div style="display:flex;gap:8px"><button type="button" class="putBack" style="flex:1">放回清單</button></div>` : "") +
+    `<div class="basket"><b>用物清單（${g.basket.length}）</b>${g.basket.length ? g.basket.map((id, i) => `<div class="brow2" data-i="${i}">${mini(ITEM[id])}<span>${esc(ITEM[id].name)}</span><button type="button" data-how="cart">放工作車</button><button type="button" class="pri" data-how="sterile">無菌放入</button><button type="button" data-how="shelf" aria-label="放回架上" title="放回架上">✕</button></div>`).join("") : `<p class="note">清單是空的。到備物區把需要的用物加入清單。</p>`}</div>` +
     `<button class="sec big goPick" type="button" ${!g.bag ? "disabled" : ""}>前往備物區拿用物</button>`;
-  if (it) { const c = h.querySelector(".now .crop,.now .ico"); c.style.cssText += ";width:56px;height:56px"; h.querySelector(".putCart").onclick = () => put(g, "cart"); h.querySelector(".putBack").onclick = () => { g.hand = null; drawPack(g) } }
+  if (it) { const c = h.querySelector(".now .crop,.now .ico"); c.style.cssText += ";width:56px;height:56px"; h.querySelector(".putBack").onclick = () => { g.basket.push(g.hand); g.hand = null; drawPack(g) } }
+  for (const r of h.querySelectorAll(".brow2")) { r.querySelector(".crop,.ico").style.cssText += ";width:36px;height:36px"; for (const b of r.querySelectorAll("[data-how]")) b.onclick = () => fromBasket(g, +r.dataset.i, b.dataset.how) }
   for (const c of ps.querySelectorAll(".pi .crop,.pi .ico")) c.style.cssText += ";width:44px;height:44px";
   h.querySelector(".goPick").onclick = () => openPicker(g);
 }
 function packClick(g, e) {
   const pi = e.target.closest(".pi");
   if (pi && !g.hand) return pickBack(g, +pi.dataset.i);
-  if (!g.hand) { toast("請先到備物區拿用物"); return }
+  if (!g.hand) { toast(g.basket.length ? "請先在用物清單按「無菌放入」" : "請先到備物區拿用物"); return }
   const r = e.currentTarget.querySelector("img").getBoundingClientRect();
   const x = r1((e.clientX - r.left) / r.width * 100), y = r1((e.clientY - r.top) / r.height * 100);
   const z = (BAG[g.bag]?.zones || []).find(z => x >= z.box[0] && x <= z.box[0] + z.box[2] && y >= z.box[1] && y <= z.box[1] + z.box[3]);
@@ -624,20 +625,29 @@ function put(g, dest, x = 50, y = 50) {
   toast(`${ITEM[id].name} → ${D[dest]}`, 1400);
 }
 function pickBack(g, i) {
-  if (g.hand) { toast("手上已有用物，請先放下"); return }
-  const [pl] = g.placed.splice(i, 1); g.hand = pl.id; drawPack(g); toast(`拿回：${ITEM[pl.id].name}`, 1400);
+  const [pl] = g.placed.splice(i, 1); g.basket.push(pl.id); drawPack(g); toast(`已拿回用物清單：${ITEM[pl.id].name}`, 1600);
+}
+function fromBasket(g, i, how) {
+  const [id] = g.basket.splice(i, 1);
+  if (how === "cart") { g.placed.push({ id, dest: "cart", x: 50, y: 50 }); toast(`${ITEM[id].name} → 工作車`, 1400) }
+  else if (how === "shelf") toast(`已把 ${ITEM[id].name} 放回架上`, 1400);
+  else { if (g.hand) g.basket.push(g.hand); g.hand = id; toast(`請點包布上的位置放下 ${ITEM[id].name}`, 2600); $(`#ps-${g.mode}`).scrollIntoView({ block: "nearest", behavior: "smooth" }) }
+  drawPack(g);
 }
 function openPicker(g) {
   PICK = g; mapB.m.setHide(true, g.mode !== "challenge"); mapB.m.stack = ["@"]; mapB.m.draw();
-  $("#pickTm").className = `timer tm-${g.mode}`; tick(g);
+  $("#pickTm").className = `timer tm-${g.mode}`; tick(g); pickCount(g);
   openM("#mPick");
 }
 function take(id) {
   const g = PICK; if (!g) return;
-  if (g.hand && g.hand !== id) toast(`已把 ${ITEM[g.hand].name} 放回架上`);
-  g.hand = id; closeM("#mPick"); drawPack(g);
-  toast(`已拿取 ${ITEM[id].name}，請點包布上的位置放下`, 3000);
-  $(`#ps-${g.mode}`).scrollIntoView({ block: "nearest", behavior: "smooth" });
+  g.basket.push(id); pickCount(g); drawPack(g);
+  toast(`已加入用物清單：${ITEM[id].name}（共 ${g.basket.length} 項）`, 2200);
+}
+function pickCount(g) {
+  const n = g.basket.length + (g.hand ? 1 : 0);
+  $("#pickCnt").textContent = n ? `用物清單 ${n} 項` : "用物清單是空的";
+  $("#pickBack").textContent = n ? `回到包布放置（${n}）` : "回到包布";
 }
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 function tick(g) {
@@ -725,7 +735,9 @@ function evaluate(g) {
 }
 
 function finish(g) {
-  if (g.step !== "play") return; g.step = "done"; clearInterval(g.tick);
+  if (g.step !== "play") return;
+  const left = g.basket.length + (g.hand ? 1 : 0);
+  if (left && !(g.sure > Date.now())) { g.sure = Date.now() + 6000; toast(`用物清單還有 ${left} 項沒有放置，不會計分。確定完成請再按一次「確認完成」`, 5000); return } g.step = "done"; clearInterval(g.tick);
   if (!g.bag) g.bag = "";
   const r = evaluate(g);
   const rec = { ts: Date.now(), name: player.name, staffId: player.id, mode: g.mode === "practice" ? "練習" : "挑戰", scenarioId: g.sc.id, scenario: g.sc.title, pack: BAG[g.bag]?.name || "未選", packOk: r.packOk, score: r.score, max: r.max, bonus: r.bonus, completion: r.completion, secs: r.secs, extra: !!g.extraOn, extraMet: r.extraMet, pen: r.pen, missing: r.rows.filter(x => x.miss).map(x => x.miss), wrong: r.rows.filter(x => x.wrong).map(x => x.wrong) };
