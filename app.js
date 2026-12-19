@@ -67,7 +67,7 @@ $("#whoBtn").onclick = () => { player = null; LS.set("er-player", null); drawWho
 function showGate(clear) {
   const last = LS.get("er-last", null) || LS.get("er-player", null);
   $("#gName").value = clear ? "" : last?.name || ""; $("#gId").value = clear ? "" : last?.id || ""; $("#gErr").textContent = "";
-  $("#gate").hidden = false; ($("#gName").value ? $("#gate button") : $("#gName")).focus();
+  $("#gate").hidden = false; ($("#gId").value ? $("#gate button") : $("#gId")).focus();
 }
 function setPlayer(name, id) {
   player = { name, id }; LS.set("er-player", player); LS.set("er-last", player); drawWho();
@@ -613,9 +613,28 @@ function checkAch(rec) {
   for (const a of unlocked(myRecs(rec))) if (!got[a.id]) { got[a.id] = rec.ts; fresh.push(a) }
   LS.set(k, got); return fresh;
 }
-const MEDAL = (on) => `<svg viewBox="0 0 64 72" aria-hidden="true"><path d="M18 2h12l-6 22h-12z" fill="${on ? "#e0352b" : "#b9b9b9"}"/><path d="M34 2h12l6 22h-12z" fill="${on ? "#0e5a5c" : "#9a9a9a"}"/><circle cx="32" cy="44" r="24" fill="${on ? "#f2b632" : "#d6d6d6"}" stroke="${on ? "#b37a08" : "#a8a8a8"}" stroke-width="4"/><path d="M32 30l4.3 8.7 9.6 1.4-7 6.8 1.7 9.6-8.6-4.5-8.6 4.5 1.7-9.6-7-6.8 9.6-1.4z" fill="${on ? "#fff7d6" : "#f2f2f2"}"/></svg>`;
+/* 每個稱號各自的獎牌：等級決定外框與緞帶，圖案代表稱號 */
+const TIER = { b: ["#d08a4a", "#8a5222"], s: ["#c9d1da", "#7d8894"], g: ["#f2c23c", "#b37a08"], k: ["#f2c23c", "#b0181b"] };
+const MEDALS = {
+  first: { t: "b", c: "#3aa757", r: ["#3aa757", "#1e6e36"], i: '<path d="M12 21v-8"/><path d="M12 13C12 9 9 7 5 7c0 4 3 6 7 6z" fill="#fff"/><path d="M12 11c0-4 3-6 7-6 0 4-3 6-7 6z" fill="#fff"/>' },
+  diligent: { t: "b", c: "#3b7dd8", r: ["#3b7dd8", "#1f4f94"], i: '<path d="M3 6c3-1 6-1 9 1 3-2 6-2 9-1v12c-3-1-6-1-9 1-3-2-6-2-9-1z"/><path d="M12 7v12"/>' },
+  sew: { t: "s", c: "#14a3a3", r: ["#14a3a3", "#0b6464"], i: '<path d="M5 19L18 6"/><circle cx="18.5" cy="5.5" r="1.8"/><path d="M4 21c2-4 5-1 7-4s5-2 8-6" stroke-dasharray="2 2"/>' },
+  gold: { t: "g", c: "#c9861a", r: ["#e0a422", "#8a5a10"], i: '<circle cx="7" cy="18" r="2.6"/><circle cx="17" cy="18" r="2.6"/><path d="M8.6 16L15 3.5M15.4 16L9 3.5"/>' },
+  sterile: { t: "s", c: "#2a8fd6", r: ["#2a8fd6", "#175a8a"], i: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8 12l3 3 5-6"/>' },
+  fast: { t: "g", c: "#e0352b", r: ["#e0352b", "#8f1d17"], i: '<path d="M13 2L5 14h6l-1 8 8-12h-6z" fill="#fff"/>' },
+  ears: { t: "s", c: "#7a4bd1", r: ["#7a4bd1", "#4a2a8a"], i: '<circle cx="11" cy="13" r="8"/><circle cx="11" cy="13" r="3.5"/><path d="M11 13L20 4M16 4h4v4"/>' },
+  eye: { t: "s", c: "#0e5a5c", r: ["#0e5a5c", "#08393a"], i: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="#fff"/>' },
+  comeback: { t: "b", c: "#e07a1f", r: ["#e07a1f", "#94480c"], i: '<path d="M3 18l6-6 4 4 8-8"/><path d="M15 8h6v6"/>' },
+  veteran: { t: "g", c: "#b83a2a", r: ["#b83a2a", "#6e1f15"], i: '<path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-9-1 3-3 4-3 4s0-3-2-6c-1 4-5 6-5 11 0 4 3 7 7 7z"/>' },
+  king: { t: "k", c: "#b0181b", r: ["#b0181b", "#f2c23c"], i: '<path d="M3 19h18"/><path d="M4 16L3 7l5 4 4-7 4 7 5-4-1 9z" fill="#fff"/>' }
+};
+const MEDAL = (on, id) => {
+  const m = MEDALS[id] || MEDALS.first, [rim, rimD] = on ? TIER[m.t] : ["#d6d6d6", "#a8a8a8"], [r1c, r2c] = on ? m.r : ["#bdbdbd", "#9a9a9a"], face = on ? m.c : "#c4c4c4";
+  const star = m.t === "k" && on ? '<path d="M32 15l1.6 3.2 3.5.5-2.5 2.4.6 3.5-3.2-1.7-3.2 1.7.6-3.5-2.5-2.4 3.5-.5z" fill="#f2c23c"/>' : "";
+  return `<svg viewBox="0 0 64 72" aria-hidden="true"><path d="M17 2h12l-5 22h-12z" fill="${r1c}"/><path d="M35 2h12l5 22h-12z" fill="${r2c}"/>${star}<circle cx="32" cy="45" r="25" fill="${rim}" stroke="${rimD}" stroke-width="3"/><circle cx="32" cy="45" r="19" fill="${face}"/><g transform="translate(20 33)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="${on ? 1 : .8}">${m.i}</g></svg>`;
+};
 function achCard(a, on, ts, worn) {
-  return `<button type="button" class="ach${on ? " on" : ""}${worn ? " worn" : ""}" data-a="${a.id}" ${on ? "" : "disabled"}>${MEDAL(on)}<b>${esc(a.name)}</b><small>${esc(a.desc)}</small>${ts ? `<small class="when">${new Date(ts).toLocaleDateString()} 獲得${worn ? "・配戴中" : ""}</small>` : ""}</button>`;
+  return `<button type="button" class="ach${on ? " on" : ""}${worn ? " worn" : ""}" data-a="${a.id}" ${on ? "" : "disabled"}>${MEDAL(on, a.id)}<b>${esc(a.name)}</b><small>${esc(a.desc)}</small>${ts ? `<small class="when">${new Date(ts).toLocaleDateString()} 獲得${worn ? "・配戴中" : ""}</small>` : ""}</button>`;
 }
 function achPanel() {
   const k = "er-ach-" + player.id, got = LS.get(k, {});
@@ -706,6 +725,18 @@ async function drawStats() {
   if (DB) {
     try { const snap = await DB.collection("attempts").get(); recs = snap.docs.flatMap(d => d.data().list || []); src = "全體學員（後台資料）" } catch { recs = null }
   }
+  const admin0 = CAN_EDIT && !PREVIEW;
+  if (!recs && admin0 && EXT && CONFIG.sheetUrl) {
+    const key = await adminKey();
+    if (key) try {
+      const r = await (await fetch(`${CONFIG.sheetUrl}?type=all&key=${encodeURIComponent(key)}&t=${Date.now()}`)).json();
+      if (Array.isArray(r)) {
+        recs = r.map(x => (x.scenarioId || (x.scenarioId = SCENARIOS.find(s => s.title === x.scenario || SCN.find(y => y.id === s.id)?.title === x.scenario)?.id || ""), x));
+        src = "全體學員（Google 試算表）";
+      } else if (r?.denied) { LS.set("er-admin-key", ""); toast("管理密碼錯誤，只顯示本裝置紀錄", 4000) }
+      else toast("試算表尚未更新到新版 Apps Script，只顯示本裝置紀錄", 5000);
+    } catch { }
+  }
   if (!recs) { recs = LS.get("er-records", []); src = DB ? "僅本裝置紀錄（全體成績只有管理者可檢視）" : CONFIG.sheetUrl && EXT ? "本人紀錄已與 Google 試算表同步（全體學員成績請看試算表）" : "僅本裝置紀錄（未連線後台）" }
   recs = recs.filter(r => r && r.ts).sort((a, b) => b.ts - a.ts);
   const admin = CAN_EDIT && !PREVIEW;
@@ -723,7 +754,7 @@ async function drawStats() {
   const bars = (arr, unit, red, maxv) => arr.length ? `<div class="bars">${arr.map(([l, v]) => `<div class="brow"><span>${esc(l)}</span><span class="t"><i class="${red ? "r" : ""}" style="width:${v / (maxv || Math.max(...arr.map(a => a[1]))) * 100}%"></i></span><b>${v}${unit}</b></div>`).join("")}</div>` : `<p class="note">無資料</p>`;
   const d = t => { const x = new Date(t); return `${x.getMonth() + 1}/${x.getDate()} ${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}` };
   const shown = recs.filter(r => !statQ || (r.name + r.staffId + r.scenario + r.unit).toLowerCase().includes(statQ));
-  const titles = id => unlocked(recs.filter(r => r.staffId === id).sort((a, b) => a.ts - b.ts)).map(a => a.name);
+  const titles = id => unlocked(recs.filter(r => r.staffId === id).sort((a, b) => a.ts - b.ts));
   body.innerHTML = `
     ${ach}<div class="kpis">${admin ? `<div><small>學員人數</small><b>${Object.keys(people).length}</b></div>` : ""}<div><small>作答次數</small><b>${recs.length}</b></div>
       <div><small>平均分數</small><b>${avg(recs.map(r => r.score))}</b></div><div><small>平均完成度</small><b>${avg(recs.map(r => r.completion))}%</b></div></div>
@@ -733,7 +764,7 @@ async function drawStats() {
       <div class="panel"><h3 style="margin-top:0">最常拿錯／放錯</h3>${bars(freq("wrong"), "次", true)}</div>
     </div>
     <div class="panel" style="margin-bottom:16px" ${admin ? "" : "hidden"}><h3 style="margin-top:0">學員總覽</h3><div class="scroll"><table class="stack"><thead><tr><th>員編</th><th>姓名</th><th>次數</th><th>最佳分</th><th>平均完成度</th><th>最近作答</th><th>稱號</th></tr></thead><tbody>
-      ${Object.entries(people).map(([id, p]) => { const t = admin ? titles(id) : []; return `<tr><td>${esc(id)}</td><td>${esc(p.name)}</td><td>${p.n}</td><td>${p.best}</td><td>${avg(p.comp)}%</td><td>${d(p.last)}</td><td>${t.length}／${ACHIEVEMENTS.length}<small class="note" style="display:block">${esc(t.join("、"))}</small></td></tr>` }).join("")}</tbody></table></div></div>
+      ${Object.entries(people).map(([id, p]) => { const t = admin ? titles(id) : []; return `<tr><td>${esc(id)}</td><td>${esc(p.name)}</td><td>${p.n}</td><td>${p.best}</td><td>${avg(p.comp)}%</td><td>${d(p.last)}</td><td>${t.length}／${ACHIEVEMENTS.length}<div class="mini-ach">${t.map(x => `<span title="${esc(x.name)}">${MEDAL(true, x.id)}</span>`).join("")}</div></td></tr>` }).join("")}</tbody></table></div></div>
     <div class="panel"><div class="bar"><h3 style="margin:0">作答明細</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="sQ" placeholder="搜尋姓名、員編、情境" aria-label="搜尋作答明細" style="width:220px"><button type="button" id="sCsv">複製 CSV（可貼到 Excel）</button></div></div>
       <div class="scroll"><table class="stack"><thead><tr><th>時間</th><th>員編</th><th>姓名</th><th>模式</th><th>情境</th><th>包布</th><th>分數</th><th>完成度</th><th>用時</th><th>漏拿／錯誤</th></tr></thead><tbody>
       ${shown.slice(0, 300).map(r => `<tr><td>${d(r.ts)}</td><td>${esc(r.staffId)}</td><td>${esc(r.name)}</td><td>${esc(r.mode)}</td><td>${esc(r.scenario)}</td><td>${r.packOk ? "✓" : "✗ "}${esc(r.pack)}</td><td>${r.score}/${r.max}</td><td>${r.completion}%</td><td>${fmt(r.secs)}</td><td>${esc([...(r.missing || []), ...(r.wrong || [])].join("、"))}</td></tr>`).join("")}</tbody></table></div></div>`;
@@ -753,10 +784,12 @@ function drawView() {
   b.textContent = PREVIEW ? "回到管理者視角" : "學員視角";
   b.setAttribute("aria-pressed", PREVIEW);
   $("#pvBar").hidden = !PREVIEW;
-  document.querySelector('nav button[data-v=stats]').textContent = $("#statH").textContent = CAN_EDIT && !PREVIEW ? "成績統計" : "我的成績";
+  document.querySelector('nav button[data-v=stats]').textContent = $("#statH").textContent = CAN_EDIT && !PREVIEW ? "學習紀錄（全體學員）" : "學習紀錄";
   if (view === "stats") drawStats();
 }
-$("#viewBtn").onclick = () => { PREVIEW = !PREVIEW; for (const m of MAPS) m.edit = false; for (const m of MAPS) m.draw(); drawView(); toast(PREVIEW ? "目前為學員視角：看不到編輯功能" : "已回到管理者視角") };
+$("#viewBtn").onclick = () => { PREVIEW = !PREVIEW; for (const m of MAPS) m.edit = false; for (const m of MAPS) m.draw(); drawView();
+  if (G.practice?.step === "setup") { const k = G.practice.pack; setup("practice"); if (k) $(`#pPacks .choice[data-k="${k}"]`)?.click() }
+  toast(PREVIEW ? "目前為學員視角：看不到編輯功能" : "已回到管理者視角") };
 
 /* ---------- 啟動 ---------- */
 const mapA = { m: makeMap($("#mapA"), "browse") }, mapB = { m: makeMap($("#mapB"), "pick") };

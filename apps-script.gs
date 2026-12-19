@@ -51,19 +51,21 @@ function doGet(e) {
     if (!n) return out(null);
     return out(JSON.parse(sh.getRange(1, 1, n, 1).getValues().map(r => r[0]).join("")));
   }
-  if (e.parameter.type === "mine") {
-    // 學員本人的作答紀錄（員編＋姓名都要相符），讓換裝置也能看到自己的成績與稱號
+  if (e.parameter.type === "mine" || e.parameter.type === "all") {
+    // mine：學員本人的紀錄（員編＋姓名都要相符）；all：全體紀錄（需管理密碼）
+    const all = e.parameter.type === "all";
+    if (all && e.parameter.key !== ADMIN_KEY) return out({ denied: true });
     const id = String(e.parameter.id || "").trim(), name = String(e.parameter.name || "").trim();
     const sh = sheet_("成績"), n = sh.getLastRow();
-    if (!id || n < 2) return out([]);
+    if ((!all && !id) || n < 2) return out([]);
     const rows = sh.getRange(2, 1, n - 1, Math.max(sh.getLastColumn(), 15)).getValues();
-    const list = rows.filter(r => String(r[1]).trim() === id && String(r[2]).trim() === name).map(r => ({
+    const list = rows.filter(r => all || (String(r[1]).trim() === id && String(r[2]).trim() === name)).map(r => ({
       ts: Number(r[15]) || new Date(r[0]).getTime(), staffId: String(r[1]), name: String(r[2]), mode: r[3], scenario: r[4], pack: r[5],
       packOk: r[6] === "是", score: Number(r[7]), max: Number(r[8]), bonus: Number(r[9]), completion: Number(r[10]), secs: Number(r[11]),
       extra: r[12] === "有", missing: r[13] ? String(r[13]).split("、") : [], wrong: r[14] ? String(r[14]).split("、") : [],
       scenarioId: r[16] || "", pen: r[17] === "" || r[17] == null ? null : Number(r[17]), extraMet: r[18] === "是"
     }));
-    return out(list.slice(-300));
+    return out(all ? list.slice(-5000) : list.slice(-300));
   }
   if (e.parameter.type === "imgs" || e.parameter.type === "hasimg") {
     const sh = sheet_("圖片"), n = sh.getLastRow(), o = {};

@@ -29,7 +29,8 @@ header{background:var(--teal);color:#fff}
 .brand small{display:block;font-size:13px;opacity:.85}
 .mark{flex:none;width:52px;height:52px;border-radius:14px;background:#fff;display:grid;place-items:center}
 .mark img{width:44px;height:auto;display:block}
-.credit{text-align:center;font-size:13px;color:#6b6b6b;padding:24px 16px 32px}
+.credit{text-align:center;font-size:13px;color:#6b6b6b;padding:24px 16px 32px;line-height:1.8}
+.credit .sep{margin:0 6px;opacity:.6}
 #gate{position:fixed;inset:0;z-index:200;background:#fff;overflow:auto;display:grid;grid-template-rows:1fr auto;color:#1c2333}
 #gate[hidden]{display:none!important}
 #gate .gin{display:grid;place-items:center;padding:24px 16px}
@@ -75,7 +76,8 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0 0 6px}
 .cw .edt{position:absolute;right:8px;bottom:8px;font-size:13px;padding:4px 10px}
 .achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:12px}
 .ach{display:grid;justify-items:center;text-align:center;gap:4px;padding:14px 10px;border-radius:14px;background:#fff;border:1px solid var(--line)}
-.ach svg{width:56px;height:63px}
+.ach svg{width:60px;height:68px}
+.mini-ach{display:flex;flex-wrap:wrap;gap:2px;margin-top:2px}.mini-ach svg{width:24px;height:27px}
 .ach:not(.on){opacity:.6;cursor:default}
 .ach.on{border-color:#f2b632;box-shadow:0 2px 0 #f2b63266}
 .ach.worn{outline:3px solid var(--red)}
@@ -246,7 +248,7 @@ th{font-size:13px;color:var(--mute)}
     <button role="tab" data-v="map" aria-selected="true">備物區地圖</button>
     <button role="tab" data-v="practice" aria-selected="false">練習模式</button>
     <button role="tab" data-v="challenge" aria-selected="false">挑戰模式</button>
-    <button role="tab" data-v="stats" aria-selected="false">成績統計</button>
+    <button role="tab" data-v="stats" aria-selected="false">學習紀錄</button>
   </nav>
 </header>
 
@@ -262,26 +264,26 @@ th{font-size:13px;color:var(--mute)}
   <section class="view" id="v-challenge"></section>
 
   <section class="view" id="v-stats">
-    <h2 id="statH">成績統計</h2>
+    <h2 id="statH">學習紀錄</h2>
     <p class="lead" id="statLead">載入中…</p>
     <div id="statBody"></div>
   </section>
 </main>
-<footer class="credit">製作者：劉恒毅（F0050）</footer>
+<footer class="credit">製作者：劉恒毅（F0050）<span class="sep">｜</span>單位：亞東醫院急診室<span class="sep">｜</span>版本 1.0.1</footer>
 
 <div id="gate" role="dialog" aria-modal="true" aria-labelledby="gT">
   <div class="gin"><div class="gbox">
     <img class="glogo" src="img/logo.png" alt="急診備物快手 ER Prep Speedster">
     <h2 id="gT" style="margin:0;font-size:22px">學員登入</h2>
-    <p>請輸入姓名與員工編號，作答紀錄與稱號會跟著您的員編保存。</p>
+    <p>請輸入員工編號與姓名，作答紀錄與稱號會跟著您的員編保存。</p>
     <form id="gForm">
-      <div><label for="gName">姓名</label><input id="gName" autocomplete="name" required></div>
       <div><label for="gId">員工編號</label><input id="gId" autocomplete="username" autocapitalize="characters" required></div>
+      <div><label for="gName">姓名</label><input id="gName" autocomplete="name" required></div>
       <p class="err" id="gErr"></p>
       <button type="submit">登入開始訓練</button>
     </form>
   </div></div>
-  <div class="credit">製作者：劉恒毅（F0050）</div>
+  <div class="credit">製作者：劉恒毅（F0050）<span class="sep">｜</span>單位：亞東醫院急診室<span class="sep">｜</span>版本 1.0.1</div>
 </div>
 
 <div class="modal" id="mPick" role="dialog" aria-modal="true" aria-labelledby="pickT"><div class="box full">
@@ -333,8 +335,8 @@ th{font-size:13px;color:var(--mute)}
   <h2 id="whoT">學員資料</h2>
   <p class="lead">成績會以姓名與員工編號記錄，供教育組統計。</p>
   <form id="whoForm">
-    <div class="field"><label for="pName">姓名</label><input id="pName" autocomplete="name" required></div>
     <div class="field"><label for="pId">員工編號</label><input id="pId" inputmode="text" required></div>
+    <div class="field"><label for="pName">姓名</label><input id="pName" autocomplete="name" required></div>
     <p class="err" id="whoErr"></p>
     <div style="display:flex;gap:8px;justify-content:end"><button type="button" data-close>取消</button><button class="pri" type="submit">開始</button></div>
   </form>
