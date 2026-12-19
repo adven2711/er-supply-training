@@ -312,11 +312,11 @@ function itemOpts(sel) {
   return `<option value="">— 選擇用物 —</option>` + Object.entries(by).map(([c, l]) => `<optgroup label="${esc(c)}">${l.map(i => `<option value="${esc(i.id)}"${i.id === sel ? " selected" : ""}>${esc(i.name)}</option>`).join("")}</optgroup>`).join("");
 }
 const destOpts = sel => Object.entries(D).map(([k, v]) => `<option value="${k}"${k === sel ? " selected" : ""}>${v}</option>`).join("");
+function altRow(x = {}) { return `<div class="alt"><span class="arr">↳ 可接受替代</span><select class="tI">${itemOpts(x.id)}</select><input class="tN" placeholder="備註：為什麼原本的更好" value="${esc(x.note || "")}"><button type="button" class="rmA" aria-label="刪除替代">✕</button></div>` }
 function ansRow(kind, r = {}) {
   const del = `<button type="button" class="rm" aria-label="刪除這列">✕</button>`;
-  if (kind === "req" || kind === "ext") return `<div class="arow" data-k="${kind}"${r.alts?.length ? ` data-alts='${esc(JSON.stringify(r.alts))}'` : ""}><select class="aI">${itemOpts(r.id)}</select><select class="aD">${destOpts(r.dest || "sterile")}</select><input class="aP" type="number" min="0" max="100" value="${r.pts ?? 10}" aria-label="分數"><span class="pt">分</span>${kind === "ext" ? `<label class="ck"><input type="checkbox" class="aX"${r.extraCount ? " checked" : ""}> 多一份</label>` : ""}${del}${r.alts?.length ? `<small class="note full">可接受替代：${esc(r.alts.map(x => ITEM[x.id]?.name || x.id).join("、"))}</small>` : ""}</div>`;
-  if (kind === "avoid") return `<div class="arow" data-k="avoid"><select class="aI">${itemOpts(r.id)}</select><input class="aR" placeholder="原因（學員作答後會看到）" value="${esc(r.why || "")}">${del}</div>`;
-  return `<div class="arow" data-k="neu"><select class="aI">${itemOpts(r.id)}</select>${del}</div>`;
+  if (kind === "req" || kind === "ext") return `<div class="arow" data-k="${kind}"><div class="amain"><select class="aI">${itemOpts(r.id)}</select><select class="aD">${destOpts(r.dest || "sterile")}</select>${kind === "ext" ? `<label class="ck"><input type="checkbox" class="aX"${r.extraCount ? " checked" : ""}> 多一份</label>` : ""}${del}</div><div class="alts">${(r.alts || []).map(altRow).join("")}</div>${kind === "req" ? `<button type="button" class="addA">＋ 可接受替代</button>` : ""}</div>`;
+  return `<div class="arow" data-k="avoid"><div class="amain"><select class="aI">${itemOpts(r.id)}</select><input class="aR" placeholder="提醒（學員拿了會看到，選填）" value="${esc(r.why || "")}">${del}</div></div>`;
 }
 function openAns(id, pack, after) {
   const cur = id ? SCN.find(s => s.id === id) : null, builtIn = id && SCENARIOS.some(s => s.id === id);
@@ -326,18 +326,23 @@ function openAns(id, pack, after) {
   $("#aBag").innerHTML = BAGS.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join(""); $("#aBag").value = bagOf(s);
   $("#aReq").innerHTML = (s.required.length ? s.required : [{}]).map(r => ansRow("req", r)).join("");
   $("#aAvoid").innerHTML = Object.entries(s.avoid || {}).map(([k, why]) => ansRow("avoid", { id: k, why })).join("");
-  $("#aNeu").innerHTML = (s.neutral || []).map(k => ansRow("neu", { id: k })).join("");
   $("#aSay").value = s.extra?.say || ""; $("#aExt").innerHTML = (s.extra?.items || []).map(r => ansRow("ext", r)).join("");
+  $("#aSec").value = s.extra ? Math.round(s.extra.atSec ?? (s.extra.at || 0.4) * (s.timeLimit || CONFIG.challengeSeconds)) : 60; $("#aCnt").value = s.extra?.atCount ?? 5;
   $("#aReset").hidden = !(builtIn && CFG.scn[id]); $("#aDel").hidden = !cur; $("#ansErr").textContent = "";
   delete $("#aDel").dataset.sure; $("#aDel").textContent = "刪除情境";
   const box = $("#mAns");
   box.onclick = e => {
-    const add = e.target.closest("[data-add]"); if (add) { const k = add.dataset.add; $({ req: "#aReq", avoid: "#aAvoid", neu: "#aNeu", ext: "#aExt" }[k]).insertAdjacentHTML("beforeend", ansRow(k)); return }
+    const add = e.target.closest("[data-add]"); if (add) { const k = add.dataset.add; $({ req: "#aReq", avoid: "#aAvoid", ext: "#aExt" }[k]).insertAdjacentHTML("beforeend", ansRow(k)); return }
+    if (e.target.closest(".addA")) { e.target.closest(".arow").querySelector(".alts").insertAdjacentHTML("beforeend", altRow()); return }
+    if (e.target.closest(".rmA")) { e.target.closest(".alt").remove(); return }
     if (e.target.closest(".rm")) e.target.closest(".arow").remove();
   };
-  box.onchange = e => { if (e.target.matches(".aI")) { const r = e.target.closest(".arow"); delete r.dataset.alts; r.querySelector(".full")?.remove() } };
   const rows = k => [...box.querySelectorAll(`.arow[data-k="${k}"]`)].filter(r => r.querySelector(".aI").value);
-  const item = r => { const o = { id: r.querySelector(".aI").value, dest: r.querySelector(".aD").value, pts: Math.max(0, +r.querySelector(".aP").value || 0) }; const al = r.dataset.alts && JSON.parse(r.dataset.alts); if (al) o.alts = al; if (r.querySelector(".aX")?.checked) o.extraCount = true; return o };
+  const item = r => {
+    const o = { id: r.querySelector(".aI").value, dest: r.querySelector(".aD").value, pts: 10 };
+    const al = [...r.querySelectorAll(".alt")].map(x => ({ id: x.querySelector(".tI").value, note: x.querySelector(".tN").value.trim(), pts: 10 })).filter(x => x.id && x.id !== o.id);
+    if (al.length) o.alts = al; if (r.querySelector(".aX")?.checked) o.extraCount = true; return o;
+  };
   $("#ansForm").onsubmit = e => {
     e.preventDefault();
     const v = { pack: s.pack, bag: $("#aBag").value, title: $("#aTitle").value.trim(), story: $("#aStory").value.trim(), order: $("#aOrder").value.trim() };
@@ -345,9 +350,9 @@ function openAns(id, pack, after) {
     v.required = rows("req").map(item);
     if (!v.required.length) { $("#ansErr").textContent = "請至少設定一項正確答案"; return }
     v.avoid = Object.fromEntries(rows("avoid").map(r => [r.querySelector(".aI").value, r.querySelector(".aR").value.trim() || "與本處置無關"]));
-    v.neutral = rows("neu").map(r => r.querySelector(".aI").value);
+    v.neutral = [];
     const ext = rows("ext").map(item);
-    v.extra = ext.length ? { at: s.extra?.at || 0.4, say: $("#aSay").value.trim() || "醫師：再幫我多準備一些用物。", items: ext } : null;
+    v.extra = ext.length ? { at: s.extra?.at || 0.4, atSec: Math.max(0, +$("#aSec").value || 0), atCount: Math.max(1, +$("#aCnt").value || 5), say: $("#aSay").value.trim() || "醫師：再幫我多準備一些用物。", items: ext } : null;
     const nid = id || "c" + Date.now().toString(36);
     CFG.scn[nid] = { ...v, id: nid, ...(builtIn ? {} : { custom: true }) };
     if (builtIn) delete CFG.text["sc:" + nid];
@@ -657,7 +662,7 @@ function tick(g) {
   if (g.mode === "challenge") {
     const left = Math.max(0, g.limit - t);
     for (const e of els) { e.textContent = "剩 " + fmt(left); e.classList.toggle("low", left <= 30) }
-    if (!g.extraOn && g.sc.extra && g.bag && (t >= g.sc.extra.at * g.limit || g.placed.length >= 5)) extra(g);
+    if (!g.extraOn && g.sc.extra && g.bag && (t >= (g.sc.extra.atSec ?? g.sc.extra.at * g.limit) || g.placed.length >= (g.sc.extra.atCount ?? 5))) extra(g);
     if (left <= 0) { toast("時間到！"); closeM("#mPick"); closeM("#mInfo"); finish(g) }
   } else for (const e of els) e.textContent = fmt(t);
 }
@@ -682,57 +687,54 @@ function needs(g) {
   return list;
 }
 function evaluate(g) {
-  const rows = [], C = {}; let earned = 0, pen = 0, met = 0, em = 0;
+  /* 只算完成率：正確答案每一樣算 1 樣，放對位置（或用可接受替代品放對位置）才算完成；其他用物一律不計分，只列出提醒 */
+  const rows = [], C = {}; let done = 0, pen = 0, em = 0;
   for (const pl of g.placed) { const c = C[pl.id] ||= {}; c[pl.dest] = (c[pl.dest] || 0) + 1 }
   const left = JSON.parse(JSON.stringify(C));
   const tot = (o, id) => Object.values(o[id] || {}).reduce((a, b) => a + b, 0);
   const take1 = (id, pref) => { const p = left[id]; if (!p) return; const z = p[pref] > 0 ? pref : Object.keys(p).find(k => p[k] > 0); p[z]--; if (!tot(left, id)) delete left[id] };
   const has = (id, z) => (C[id]?.[z] || 0) > 0;
-  const list = needs(g), max = list.reduce((a, n) => a + n.pts, 0) + 10;
+  const list = needs(g);
   const right = bagOf(g.sc), packOk = g.bag === right;
-  earned += packOk ? 10 : 0;
-  rows.push(packOk ? { k: "ok", t: `包布：${BAG[g.bag].name}`, s: 10 } : { k: "bad", t: `包布選錯：${BAG[g.bag]?.name || "未選"}`, d: `應選「${BAG[right]?.name || right}」`, s: 0, wrong: "包布：" + (BAG[g.bag]?.name || "未選") });
+  rows.push(packOk ? { k: "ok", t: `包布：${BAG[g.bag].name}` } : { k: "bad", t: `包布選錯：${BAG[g.bag]?.name || "未選"}`, d: `應選「${BAG[right]?.name || right}」`, wrong: "包布：" + (BAG[g.bag]?.name || "未選") });
+  if (!packOk) pen++;
   for (const n of list) {
     const it = ITEM[n.id], tag = n.extra ? "（醫師追加）" : "";
     if (n.count > 1) {
-      if (tot(C, n.id) >= n.count) { take1(n.id, n.dest); earned += n.pts; met++; if (n.extra) em++; rows.push({ k: "ok", t: `${it.name} ×${n.count}${tag}`, s: n.pts }) }
-      else rows.push({ k: "bad", t: `漏拿：${it.name} 需 ${n.count} 份${tag}`, d: `目前只有 ${tot(C, n.id)} 份`, s: 0, miss: it.name });
+      if (tot(C, n.id) >= n.count) { take1(n.id, n.dest); done++; if (n.extra) em++; rows.push({ k: "ok", t: `${it.name} ×${n.count}${tag}` }) }
+      else rows.push({ k: "bad", t: `漏拿：${it.name} 需 ${n.count} 份${tag}`, d: `目前只有 ${tot(C, n.id)} 份`, miss: it.name });
       continue;
     }
     if (left[n.id]) {
-      const ok = has(n.id, n.dest); take1(n.id, n.dest); met++; if (n.extra) em++;
-      if (ok) { earned += n.pts; rows.push({ k: "ok", t: `${it.name}${tag}`, d: `放在${D[n.dest]}`, s: n.pts }) }
-      else { const s = Math.floor(n.pts / 2); earned += s; rows.push({ k: "warn", t: `${it.name}${tag}：位置錯誤`, d: `應放${D[n.dest]}`, s, wrong: it.name + "(位置)" }) }
+      const ok = has(n.id, n.dest); take1(n.id, n.dest);
+      if (ok) { done++; if (n.extra) em++; rows.push({ k: "ok", t: `${it.name}${tag}`, d: `放在${D[n.dest]}` }) }
+      else rows.push({ k: "bad", t: `${it.name}${tag}：放錯位置`, d: `應放${D[n.dest]}`, wrong: it.name + "(位置)" });
       continue;
     }
-    const alt = (n.alts || []).find(a => left[a.id]);
+    const alt = (n.alts || []).find(x => left[x.id]);
     if (alt) {
-      const ai = ITEM[alt.id], ok = has(alt.id, n.dest); take1(alt.id, n.dest); met++; if (n.extra) em++;
-      const s = ok ? alt.pts : Math.floor(alt.pts / 2); earned += s;
-      rows.push({ k: "warn", t: `${ai.name}${tag}：可接受，更好的選擇是 ${it.name}`, d: (alt.note || "") + (ok ? "" : `；且應放${D[n.dest]}`), s, better: it.name });
+      const ai = ITEM[alt.id], ok = has(alt.id, n.dest); take1(alt.id, n.dest);
+      if (ok) { done++; if (n.extra) em++; rows.push({ k: "warn", t: `${ai.name}${tag}：可接受，更好的選擇是 ${it.name}`, d: alt.note || "", better: it.name }) }
+      else rows.push({ k: "bad", t: `${ai.name}${tag}：放錯位置`, d: `可接受替代 ${it.name}，但應放${D[n.dest]}`, wrong: ai.name + "(位置)" });
       continue;
     }
-    rows.push({ k: "bad", t: `漏拿：${it.name}${tag}`, d: n.note || `應放${D[n.dest]}`, s: 0, miss: it.name });
+    rows.push({ k: "bad", t: `漏拿：${it.name}${tag}`, d: n.note || `應放${D[n.dest]}`, miss: it.name });
   }
   for (const id of Object.keys(left)) {
     const it = ITEM[id], n = tot(left, id), why = g.sc.avoid?.[id];
-    if ((g.sc.neutral || []).includes(id)) { rows.push({ k: "neu", t: `${it.name}`, d: "依本單位流程不需準備，不計分", s: 0 }); continue }
-    if (why) { pen += 5 * n; rows.push({ k: "bad", t: `不適合：${it.name}`, d: why, s: -5 * n, wrong: it.name }) }
-    else if (it.cat === "縫線" && g.sc.order) { pen += 5 * n; rows.push({ k: "bad", t: `未依醫囑：${it.name}`, d: `醫囑縫線為 ${g.sc.order}`, s: -5 * n, wrong: it.name }) }
-    else if (list.some(x => x.id === id)) { pen += 2 * n; rows.push({ k: "warn", t: `重複準備：${it.name} 多 ${n} 份`, d: "避免浪費耗材", s: -2 * n, wrong: it.name + "(重複)" }) }
-    else { pen += 3 * n; rows.push({ k: "bad", t: `非必要：${it.name}`, d: "本處置用不到", s: -3 * n, wrong: it.name }) }
+    const d = why || (it.cat === "縫線" && g.sc.order ? `醫囑縫線為 ${g.sc.order}` : list.some(x => x.id === id) ? `多準備了 ${n} 份` : "本情境不需要");
+    rows.push({ k: "neu", t: `${it.name}${n > 1 ? ` ×${n}` : ""}`, d, wrong: why ? it.name : undefined });
   }
-  const bad = new Set();
-  for (const pl of g.placed) {
-    const it = ITEM[pl.id];
-    const dirty = pl.dest === "sterile" ? !it.sterile : (pl.dest === "cup" || pl.dest === "basin") ? !it.sterile && !it.pour : false;
-    if (dirty && !bad.has(pl.id)) { bad.add(pl.id); pen += 5; rows.push({ k: "bad", t: `污染無菌區：${it.name} 放入${D[pl.dest]}`, d: "外部非無菌，放入包內會污染無菌區，應放工作車", s: -5, wrong: it.name + "(污染)" }) }
+  for (const pl of new Set(g.placed.map(p => p.id + "|" + p.dest))) {
+    const [id, dest] = pl.split("|"), it = ITEM[id];
+    const dirty = dest === "sterile" ? !it.sterile : (dest === "cup" || dest === "basin") ? !it.sterile && !it.pour : false;
+    if (dirty) { pen++; rows.push({ k: "bad", t: `污染無菌區：${it.name} 放入${D[dest]}`, d: "外部非無菌，放入會污染無菌區，應放工作車", wrong: it.name + "(污染)" }) }
   }
-  const completion = Math.round(met / list.length * 100);
+  pen += rows.filter(r => r.k === "bad" && !r.miss && !String(r.t).startsWith("包布") && !String(r.t).startsWith("污染")).length;
+  const completion = list.length ? Math.round(done / list.length * 100) : 0;
   const secs = Math.round((Date.now() - g.start) / 1000);
-  const bonus = g.mode === "challenge" && completion >= 80 ? Math.floor(Math.max(0, g.limit - secs) / 10) : 0;
   const extraMet = !!g.extraOn && em === list.filter(n => n.extra).length;
-  return { extraMet, rows, list, max, earned, pen, bonus, score: Math.max(0, earned - pen) + bonus, completion, secs, packOk };
+  return { extraMet, rows, list, done, total: list.length, pen, completion, secs, packOk };
 }
 
 function finish(g) {
@@ -741,27 +743,27 @@ function finish(g) {
   if (left && !(g.sure > Date.now())) { g.sure = Date.now() + 6000; toast(`用物清單還有 ${left} 項沒有放置，不會計分。確定完成請再按一次「確認完成」`, 5000); return } g.step = "done"; clearInterval(g.tick);
   if (!g.bag) g.bag = "";
   const r = evaluate(g);
-  const rec = { ts: Date.now(), name: player.name, staffId: player.id, mode: g.mode === "practice" ? "練習" : "挑戰", scenarioId: g.sc.id, scenario: g.sc.title, pack: BAG[g.bag]?.name || "未選", packOk: r.packOk, score: r.score, max: r.max, bonus: r.bonus, completion: r.completion, secs: r.secs, extra: !!g.extraOn, extraMet: r.extraMet, pen: r.pen, missing: r.rows.filter(x => x.miss).map(x => x.miss), wrong: r.rows.filter(x => x.wrong).map(x => x.wrong) };
+  const rec = { ts: Date.now(), name: player.name, staffId: player.id, mode: g.mode === "practice" ? "練習" : "挑戰", scenarioId: g.sc.id, scenario: g.sc.title, pack: BAG[g.bag]?.name || "未選", packOk: r.packOk, score: r.done, max: r.total, bonus: 0, completion: r.completion, secs: r.secs, extra: !!g.extraOn, extraMet: r.extraMet, pen: r.pen, missing: r.rows.filter(x => x.miss).map(x => x.miss), wrong: r.rows.filter(x => x.wrong).map(x => x.wrong) };
   const grp = k => r.rows.filter(x => x.k === k);
-  const li = x => `<li><span class="k-${x.k}">${x.k === "ok" ? "✓" : x.k === "warn" ? "△" : x.k === "neu" ? "–" : "✗"}</span><span>${esc(x.t)}${x.d ? `<small>${esc(x.d)}</small>` : ""}</span><span class="s k-${x.s > 0 ? "ok" : x.s < 0 ? "bad" : "mute"}">${x.s > 0 ? "+" : ""}${x.s}</span></li>`;
-  const key = r.list.map(n => `<li><span class="k-ok">•</span><span>${esc(ITEM[n.id].name)}${n.count > 1 ? ` ×${n.count}` : ""}${n.extra ? "（醫師追加）" : ""}<small>${n.alts?.length ? "可接受替代：" + esc(n.alts.map(a => ITEM[a.id].name).join("、")) : ""}</small></span><span class="tag${n.dest === "cart" ? " cart" : ""}">${D[n.dest]}</span></li>`).join("");
+  const li = x => `<li><span class="k-${x.k}">${x.k === "ok" ? "✓" : x.k === "warn" ? "△" : x.k === "neu" ? "–" : "✗"}</span><span>${esc(x.t)}${x.d ? `<small>${esc(x.d)}</small>` : ""}</span><span></span></li>`;
+  const key = r.list.map(n => `<li><span class="k-ok">•</span><span>${esc(ITEM[n.id].name)}${n.count > 1 ? ` ×${n.count}` : ""}${n.extra ? "（醫師追加）" : ""}<small>${n.alts?.length ? "可接受替代：" + esc(n.alts.map(a => ITEM[a.id]?.name + (a.note ? `（${a.note}）` : "")).join("、")) : ""}</small></span><span class="tag${n.dest === "cart" ? " cart" : ""}">${D[n.dest]}</span></li>`).join("");
   $("#resBox").innerHTML = `<h2 id="resT" tabindex="-1">${esc(g.sc.title)}・結果</h2><p class="note">${esc(player.name)}（${esc(player.id)}）・${rec.mode}模式</p>
-    <div class="score"><div><small>完成度</small><b>${r.completion}%</b><div class="meter"><i style="width:${r.completion}%"></i></div></div>
-      <div><small>總分</small><b>${r.score}</b><small>滿分 ${r.max}${r.bonus ? `・含時間加分 +${r.bonus}` : ""}</small></div>
-      <div><small>用時</small><b>${fmt(r.secs)}</b></div>
-      <div><small>扣分</small><b class="k-bad">${r.pen ? "-" + r.pen : 0}</b></div></div>
+    <div class="score"><div><small>完成率</small><b>${r.completion}%</b><div class="meter"><i style="width:${r.completion}%"></i></div></div>
+      <div><small>完成用物</small><b>${r.done} / ${r.total}</b><small>樣</small></div>
+      <div><small>包布</small><b class="${r.packOk ? "k-ok" : "k-bad"}">${r.packOk ? "正確" : "選錯"}</b></div>
+      <div><small>用時</small><b>${fmt(r.secs)}</b></div></div>
     <div class="save" id="saveSt">儲存成績中…</div>
     <div id="newAch"></div>
     ${grp("bad").length ? `<h3>需要修正</h3><ul class="rl">${grp("bad").map(li).join("")}</ul>` : ""}
     ${grp("warn").length ? `<h3>可以更好</h3><ul class="rl">${grp("warn").map(li).join("")}</ul>` : ""}
     <h3>做對了</h3><ul class="rl">${grp("ok").map(li).join("") || "<li><span></span><span>—</span><span></span></li>"}</ul>
-    ${grp("neu").length ? `<h3>未計分</h3><ul class="rl">${grp("neu").map(li).join("")}</ul>` : ""}
+    ${grp("neu").length ? `<h3>其他用物（不計分）</h3><ul class="rl">${grp("neu").map(li).join("")}</ul>` : ""}
     <details><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700">查看標準答案</summary><ul class="rl">${key}</ul></details>
     <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:end;margin-top:12px"><button type="button" id="rCopy">複製成績</button><button type="button" id="rMenu">回到選單</button><button class="pri" type="button" id="rAgain">再玩一次</button></div>`;
   openM("#mRes"); $("#resBox").scrollTop = 0; $("#resT").focus();
   $("#rAgain").onclick = () => { closeM("#mRes"); g.step = "play"; play(g) };
   $("#rMenu").onclick = () => { closeM("#mRes"); setup(g.mode) };
-  $("#rCopy").onclick = async () => { try { await navigator.clipboard.writeText(`${rec.name}\t${rec.staffId}\t${rec.mode}\t${rec.scenario}\t${rec.score}/${rec.max}\t完成度${rec.completion}%\t${fmt(rec.secs)}\t漏:${rec.missing.join("、")}\t錯:${rec.wrong.join("、")}`); toast("已複製") } catch { toast("無法複製，請截圖") } };
+  $("#rCopy").onclick = async () => { try { await navigator.clipboard.writeText(`${rec.name}\t${rec.staffId}\t${rec.mode}\t${rec.scenario}\t完成 ${rec.score}/${rec.max} 樣\t完成率${rec.completion}%\t${fmt(rec.secs)}\t漏:${rec.missing.join("、")}\t錯:${rec.wrong.join("、")}`); toast("已複製") } catch { toast("無法複製，請截圖") } };
   const fresh = checkAch(rec);
   if (fresh.length) {
     $("#newAch").innerHTML = `<div class="newach"><b>獲得新稱號！</b><div class="achs">${fresh.map(a => achCard(a, true)).join("")}</div></div>`;
@@ -917,7 +919,7 @@ async function drawStats() {
   const ach = admin ? "" : achPanel();
   if (!recs.length) { body.innerHTML = ach + `<div class="panel"><p>還沒有作答紀錄。完成一次練習或挑戰後，成績會出現在這裡。</p></div>`; if (!admin) bindAch(); return }
   const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
-  const people = {}; for (const r of recs) { const p = people[r.staffId] ||= { name: r.name, unit: r.unit, n: 0, best: 0, comp: [], last: 0 }; p.n++; p.best = Math.max(p.best, r.score); p.comp.push(r.completion); p.last = Math.max(p.last, r.ts) }
+  const people = {}; for (const r of recs) { const p = people[r.staffId] ||= { name: r.name, unit: r.unit, n: 0, best: 0, comp: [], last: 0 }; p.n++; p.best = Math.max(p.best, r.completion || 0); p.comp.push(r.completion); p.last = Math.max(p.last, r.ts) }
   const bySc = {}; for (const r of recs) (bySc[r.scenario] ||= []).push(r.completion);
   const freq = k => { const m = {}; for (const r of recs) for (const x of r[k] || []) m[x] = (m[x] || 0) + 1; return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 8) };
   const bars = (arr, unit, red, maxv) => arr.length ? `<div class="bars">${arr.map(([l, v]) => `<div class="brow"><span>${esc(l)}</span><span class="t"><i class="${red ? "r" : ""}" style="width:${v / (maxv || Math.max(...arr.map(a => a[1]))) * 100}%"></i></span><b>${v}${unit}</b></div>`).join("")}</div>` : `<p class="note">無資料</p>`;
@@ -926,21 +928,21 @@ async function drawStats() {
   const titles = id => unlocked(recs.filter(r => r.staffId === id).sort((a, b) => a.ts - b.ts));
   body.innerHTML = `
     ${ach}<div class="kpis">${admin ? `<div><small>學員人數</small><b>${Object.keys(people).length}</b></div>` : ""}<div><small>作答次數</small><b>${recs.length}</b></div>
-      <div><small>平均分數</small><b>${avg(recs.map(r => r.score))}</b></div><div><small>平均完成度</small><b>${avg(recs.map(r => r.completion))}%</b></div></div>
+      <div><small>平均完成率</small><b>${avg(recs.map(r => r.completion))}%</b></div></div>
     <div class="cols2">
-      <div class="panel"><h3 style="margin-top:0">各情境平均完成度</h3>${bars(Object.entries(bySc).map(([k, v]) => [k, avg(v)]), "%", false, 100)}</div>
+      <div class="panel"><h3 style="margin-top:0">各情境平均完成率</h3>${bars(Object.entries(bySc).map(([k, v]) => [k, avg(v)]), "%", false, 100)}</div>
       <div class="panel"><h3 style="margin-top:0">最常漏拿</h3>${bars(freq("missing"), "次", true)}</div>
       <div class="panel"><h3 style="margin-top:0">最常拿錯／放錯</h3>${bars(freq("wrong"), "次", true)}</div>
     </div>
-    <div class="panel" style="margin-bottom:16px" ${admin ? "" : "hidden"}><h3 style="margin-top:0">學員總覽</h3><div class="scroll"><table class="stack"><thead><tr><th>員編</th><th>姓名</th><th>次數</th><th>最佳分</th><th>平均完成度</th><th>最近作答</th><th>稱號</th></tr></thead><tbody>
-      ${Object.entries(people).map(([id, p]) => { const t = admin ? titles(id) : []; return `<tr><td>${esc(id)}</td><td>${esc(p.name)}</td><td>${p.n}</td><td>${p.best}</td><td>${avg(p.comp)}%</td><td>${d(p.last)}</td><td>${t.length}／${ACHIEVEMENTS.length}<div class="mini-ach">${t.map(x => `<span title="${esc(x.name)}">${MEDAL(true, x.id)}</span>`).join("")}</div></td></tr>` }).join("")}</tbody></table></div></div>
+    <div class="panel" style="margin-bottom:16px" ${admin ? "" : "hidden"}><h3 style="margin-top:0">學員總覽</h3><div class="scroll"><table class="stack"><thead><tr><th>員編</th><th>姓名</th><th>次數</th><th>最佳完成率</th><th>平均完成率</th><th>最近作答</th><th>稱號</th></tr></thead><tbody>
+      ${Object.entries(people).map(([id, p]) => { const t = admin ? titles(id) : []; return `<tr><td>${esc(id)}</td><td>${esc(p.name)}</td><td>${p.n}</td><td>${p.best}%</td><td>${avg(p.comp)}%</td><td>${d(p.last)}</td><td>${t.length}／${ACHIEVEMENTS.length}<div class="mini-ach">${t.map(x => `<span title="${esc(x.name)}">${MEDAL(true, x.id)}</span>`).join("")}</div></td></tr>` }).join("")}</tbody></table></div></div>
     <div class="panel"><div class="bar"><h3 style="margin:0">作答明細</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="sQ" placeholder="搜尋姓名、員編、情境" aria-label="搜尋作答明細" style="width:220px"><button type="button" id="sCsv">複製 CSV（可貼到 Excel）</button></div></div>
-      <div class="scroll"><table class="stack"><thead><tr><th>時間</th><th>員編</th><th>姓名</th><th>模式</th><th>情境</th><th>包布</th><th>分數</th><th>完成度</th><th>用時</th><th>漏拿／錯誤</th></tr></thead><tbody>
-      ${shown.slice(0, 300).map(r => `<tr><td>${d(r.ts)}</td><td>${esc(r.staffId)}</td><td>${esc(r.name)}</td><td>${esc(r.mode)}</td><td>${esc(r.scenario)}</td><td>${r.packOk ? "✓" : "✗ "}${esc(r.pack)}</td><td>${r.score}/${r.max}</td><td>${r.completion}%</td><td>${fmt(r.secs)}</td><td>${esc([...(r.missing || []), ...(r.wrong || [])].join("、"))}</td></tr>`).join("")}</tbody></table></div></div>`;
+      <div class="scroll"><table class="stack"><thead><tr><th>時間</th><th>員編</th><th>姓名</th><th>模式</th><th>情境</th><th>包布</th><th>完成率</th><th>用時</th><th>漏拿／錯誤</th></tr></thead><tbody>
+      ${shown.slice(0, 300).map(r => `<tr><td>${d(r.ts)}</td><td>${esc(r.staffId)}</td><td>${esc(r.name)}</td><td>${esc(r.mode)}</td><td>${esc(r.scenario)}</td><td>${r.packOk ? "✓" : "✗ "}${esc(r.pack)}</td><td>${r.completion}%</td><td>${fmt(r.secs)}</td><td>${esc([...(r.missing || []), ...(r.wrong || [])].join("、"))}</td></tr>`).join("")}</tbody></table></div></div>`;
   if (!admin) bindAch();
   const q = $("#sQ"); q.value = statQ; q.oninput = () => { statQ = q.value.trim().toLowerCase(); const pos = q.selectionStart; drawStats().then(() => { const n = $("#sQ"); n.focus(); n.setSelectionRange(pos, pos) }) };
   $("#sCsv").onclick = async () => {
-    const head = ["時間", "員編", "姓名", "模式", "情境", "包布", "包布正確", "分數", "滿分", "完成度%", "秒數", "漏拿", "錯誤"];
+    const head = ["時間", "員編", "姓名", "模式", "情境", "包布", "包布正確", "完成樣數", "應備樣數", "完成率%", "秒數", "漏拿", "錯誤"];
     const cell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const csv = [head, ...shown.map(r => [new Date(r.ts).toLocaleString(), r.staffId, r.name, r.mode, r.scenario, r.pack, r.packOk ? "是" : "否", r.score, r.max, r.completion, r.secs, (r.missing || []).join("、"), (r.wrong || []).join("、")])].map(a => a.map(cell).join(",")).join("\n");
     try { await navigator.clipboard.writeText(csv); toast("已複製，可直接貼到 Excel") } catch { toast("無法複製") }
@@ -963,7 +965,7 @@ $("#viewBtn").onclick = () => { PREVIEW = !PREVIEW; for (const m of MAPS) m.edit
 /* ---------- 啟動 ---------- */
 const mapA = { m: makeMap($("#mapA"), "browse") }, mapB = { m: makeMap($("#mapB"), "pick") };
 MAPS.push(mapA.m, mapB.m);
-addEventListener("claude:export", e => e.detail?.setRows?.("#statBody table:last-of-type", LS.get("er-records", []).map(r => ({ 時間: new Date(r.ts).toLocaleString(), 員編: r.staffId, 姓名: r.name, 情境: r.scenario, 分數: r.score, 完成度: r.completion + "%" }))));
+addEventListener("claude:export", e => e.detail?.setRows?.("#statBody table:last-of-type", LS.get("er-records", []).map(r => ({ 時間: new Date(r.ts).toLocaleString(), 員編: r.staffId, 姓名: r.name, 情境: r.scenario, 分數: r.score, 完成率: r.completion + "%" }))));
 function start(d) {
   showGate(); drawWho(); drawView(); ready.then(drawView); for (const m of MAPS) m.draw();
   const h = location.hash.slice(1);

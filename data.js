@@ -204,11 +204,11 @@ window.ACHIEVEMENTS = [
   { id: "diligent", name: "勤奮好學", desc: "練習模式中，每個情境都完成過一次", test: (R, S) => S.every(s => R.some(r => r.mode === "練習" && r.scenarioId === s.id)) },
   { id: "sew", name: "臨行密密縫", desc: "挑戰模式中，傷口縫合包的情境完成率 100%", test: R => R.some(r => r.mode === "挑戰" && SUTURE_IDS().includes(r.scenarioId) && r.completion === 100) },
   { id: "gold", name: "金把傳人", desc: "5-0 與 6-0 的縫合情境都拿到 100%", test: R => ["finger-lac", "face-lac"].every(id => R.some(r => r.scenarioId === id && r.completion === 100)) },
-  { id: "sterile", name: "無菌守護神", desc: "任一局完成度 100% 且完全沒有扣分", test: R => R.some(r => r.completion === 100 && r.pen === 0) },
-  { id: "fast", name: "急診快手", desc: "挑戰模式 90 秒內完成，且完成度 100%", test: R => R.some(r => r.mode === "挑戰" && r.completion === 100 && r.secs <= 90) },
+  { id: "sterile", name: "無菌守護神", desc: "任一局完成率 100%，而且沒有任何需要修正的地方", test: R => R.some(r => r.completion === 100 && r.pen === 0) },
+  { id: "fast", name: "急診快手", desc: "挑戰模式 90 秒內完成，且完成率 100%", test: R => R.some(r => r.mode === "挑戰" && r.completion === 100 && r.secs <= 90) },
   { id: "ears", name: "使命必達", desc: "挑戰模式中，醫師臨時追加的用物全部備齊", test: R => R.some(r => r.mode === "挑戰" && r.extraMet) },
   { id: "eye", name: "慧眼識包", desc: "挑戰模式連續 5 次選對包布", test: R => { let n = 0; for (const r of R) if (r.mode === "挑戰") { n = r.packOk ? n + 1 : 0; if (n >= 5) return true } return false } },
-  { id: "comeback", name: "越挫越勇", desc: "同一個情境再玩一次，分數比上次進步", test: R => R.some((r, i) => R.slice(0, i).some(o => o.scenarioId === r.scenarioId && r.score > o.score)) },
+  { id: "comeback", name: "越挫越勇", desc: "同一個情境再玩一次，完成率比上次進步", test: R => R.some((r, i) => R.slice(0, i).some(o => o.scenarioId === r.scenarioId && r.completion > o.completion)) },
   { id: "veteran", name: "百煉成鋼", desc: "累積完成 20 局", test: R => R.length >= 20 },
   { id: "king", name: "急診備物王", desc: "挑戰模式中，所有情境都拿過 100%", test: (R, S) => S.every(s => R.some(r => r.mode === "挑戰" && r.scenarioId === s.id && r.completion === 100)) }
 ];
