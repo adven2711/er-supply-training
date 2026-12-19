@@ -74,6 +74,9 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0 0 6px}
 .imgrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .cw{position:relative;display:grid}
 .cw .choice{padding-bottom:40px}
+.bags .bimg{display:block;width:100%;aspect-ratio:4/3;border-radius:10px;background:#ddd center/cover;margin-bottom:4px}
+#bStage{max-width:560px;margin:6px 0 10px}#bStage.drawing{cursor:crosshair;touch-action:none}
+#mBag [data-zone][aria-pressed=true]{background:var(--teal);color:#fff}
 .addc{border:2px dashed var(--line);background:transparent;place-content:center;text-align:center}
 .addc b{color:var(--teal)}
 #mAns fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px;display:grid;gap:8px}
@@ -327,11 +330,24 @@ th{font-size:13px;color:var(--mute)}
   <form id="packForm">
     <div class="field"><label for="kProj">項目名稱</label><input id="kProj" placeholder="例：換藥" required></div>
     <div class="field"><label for="kDesc">項目說明</label><input id="kDesc" placeholder="例：一般傷口換藥的備物"></div>
-    <div class="field"><label for="kName">使用的包布名稱</label><input id="kName" placeholder="例：換藥包（挑戰模式中學員要選對這個包布）"></div>
-    <div class="field"><label for="kCont">包布內容</label><input id="kCont" placeholder="例：鑷子 ×2、小杯子、彎盆"></div>
-    <p class="note">包布照片暫時沿用縫合包照片（小杯子、彎盆位置相同）。</p>
+    <div class="field"><label for="kBag">正確的包布</label><select id="kBag"></select><small class="note">學員要選對這個包布。包布清單可在情境開始時的「選擇包布」畫面新增、上傳照片。</small></div>
     <p class="err" id="packErr"></p>
     <div style="display:flex;gap:8px;justify-content:space-between"><button type="button" id="kDel" style="color:var(--bad)">刪除項目</button><div style="display:flex;gap:8px"><button type="button" data-close>取消</button><button class="pri" type="submit">儲存</button></div></div>
+  </form>
+</div></div>
+
+<div class="modal" id="mBag" role="dialog" aria-modal="true" aria-labelledby="bagT"><div class="box wide">
+  <h2 id="bagT">編輯包布</h2>
+  <form id="bagForm">
+    <div class="field"><label for="bName">包布名稱</label><input id="bName" placeholder="例：腰椎穿刺包" required></div>
+    <div class="field"><label for="bCont">包布內容（學員選包時看到）</label><input id="bCont" placeholder="例：穿刺針、壓力計、試管 ×4、洞巾"></div>
+    <div class="field" id="bImgRow"><label for="bImg">打開後的包布照片</label><input type="file" id="bImg" accept="image/*"></div>
+    <div class="field"><span style="font-weight:700">小杯子、彎盆的位置</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-zone="cup" aria-pressed="false">框選小杯子</button><button type="button" data-zone="basin" aria-pressed="false">框選彎盆</button><button type="button" id="bNoZ">清除位置（此包沒有小杯子／彎盆）</button></div>
+      <small class="note">按「框選小杯子」後，在照片上拖曳框出位置。其他地方都算「包內」。</small></div>
+    <div class="pstage" id="bStage"><img alt="包布照片" draggable="false"></div>
+    <p class="err" id="bagErr"></p>
+    <div style="display:flex;gap:8px;justify-content:space-between"><button type="button" id="bDel" style="color:var(--bad)">刪除包布</button><div style="display:flex;gap:8px"><button type="button" data-close>取消</button><button class="pri" type="submit">儲存</button></div></div>
   </form>
 </div></div>
 
@@ -340,6 +356,7 @@ th{font-size:13px;color:var(--mute)}
   <form id="ansForm">
     <div class="field"><label for="aTitle">情境標題</label><input id="aTitle" required></div>
     <div class="field"><label for="aStory">情境內容（學員看到的病人故事）</label><textarea id="aStory" rows="3" class="ta"></textarea></div>
+    <div class="field"><label for="aBag">正確的包布</label><select id="aBag"></select></div>
     <div class="field"><label for="aOrder">醫囑縫線（選填）</label><input id="aOrder" placeholder="例：Nylon 4-0；有填時，選了別的縫線會扣分"></div>
     <fieldset><legend>正確答案：用物、放置位置、分數</legend><div id="aReq"></div><button type="button" data-add="req">＋ 新增一項</button></fieldset>
     <fieldset><legend>不適合的用物（選了扣 5 分）</legend><div id="aAvoid"></div><button type="button" data-add="avoid">＋ 新增一項</button></fieldset>

@@ -2,7 +2,7 @@
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch { } } };
-let PK = [...PACKS], PACK = Object.fromEntries(PK.map(p => [p.id, p]));
+let PK = [...PACKS], PACK = Object.fromEntries(PK.map(p => [p.id, p])), BAGS = [], BAG = {};
 const D = window.DESTS;
 const LAND = { p1: 1, p4: 1, p12: 1 };
 const dim = p => LAND[p] ? [4, 3] : [3, 4];
@@ -18,12 +18,20 @@ function applyCfg() {
   CFG.text ||= {}; CFG.packs ||= []; CFG.scn ||= {};
   PK = [...PACKS, ...CFG.packs.map(p => ({ photo: PACKS[0].photo, zones: PACKS[0].zones, ...p, custom: true }))];
   PACK = Object.fromEntries(PK.map(p => [p.id, p]));
+  /* 包布種類：內建（來自 PACKS）＋管理者新增；舊版自訂項目沒有指定包布時，項目本身就是一個包布 */
+  CFG.bags ||= []; CFG.bagOver ||= {};
+  const legacy = CFG.packs.filter(p => !p.bag).map(p => ({ id: p.id, name: p.name || p.project + "包", contents: p.contents || "" }));
+  BAGS = [...PACKS.map(p => ({ id: p.id, name: p.name, contents: p.contents, photo: p.photo, zones: p.zones, pending: p.pending })), ...legacy, ...CFG.bags.map(b => ({ ...b, custom: true }))]
+    .map(b => ({ photo: PACKS[0].photo, zones: PACKS[0].zones, ...b, ...(CFG.bagOver[b.id] || {}) })).filter(b => !b.deleted);
+  BAG = Object.fromEntries(BAGS.map(b => [b.id, b]));
   const base = SCENARIOS.map(s => { const o = CFG.text["sc:" + s.id] || {}; return { ...s, title: o.title || s.title, story: o.desc || s.story, ...(CFG.scn[s.id] || {}) } });
   const extra = Object.values(CFG.scn).filter(s => s.custom && !SCENARIOS.some(x => x.id === s.id));
   SCN = [...base, ...extra].filter(s => !s.deleted && PACK[s.pack]);
 }
 let SCN = [], IMGS = {};
 const projOf = p => { const o = CFG.text?.["pack:" + p.id] || {}; return { name: o.title || p.project || p.name, desc: o.desc || p.projectDesc || p.contents } };
+const bagOf = s => s.bag || PACK[s.pack]?.bag || s.pack;
+const bagSrc = b => (b.img && IMGS[b.img]) || PHOTOS[b.photo]?.src || "";
 const imgOf = o => (o?.img && IMGS[o.img]) || "";
 applyCfg();
 const onMap = () => { const s = new Set(); for (const a of Object.values(HOT)) for (const h of a) if (h.item) s.add(h.item); return s };
@@ -223,13 +231,14 @@ function showInfo(it, onTake) {
 function openProj(id, after) {
   const p = id ? CFG.packs.find(x => x.id === id) : null;
   $("#packT").textContent = p ? "編輯練習項目" : "新增練習項目";
-  $("#kProj").value = p?.project || ""; $("#kDesc").value = p?.projectDesc || ""; $("#kName").value = p?.name || ""; $("#kCont").value = p?.contents || "";
+  $("#kProj").value = p?.project || ""; $("#kDesc").value = p?.projectDesc || "";
+  $("#kBag").innerHTML = BAGS.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join(""); $("#kBag").value = p ? bagOf({ pack: p.id }) : BAGS[0]?.id;
   $("#kDel").hidden = !p; $("#packErr").textContent = "";
   $("#packForm").onsubmit = e => {
     e.preventDefault();
-    const v = { project: $("#kProj").value.trim(), projectDesc: $("#kDesc").value.trim(), name: $("#kName").value.trim(), contents: $("#kCont").value.trim() };
+    const v = { project: $("#kProj").value.trim(), projectDesc: $("#kDesc").value.trim(), bag: $("#kBag").value };
     if (!v.project) { $("#packErr").textContent = "請輸入項目名稱"; return }
-    v.name ||= v.project + "包";
+    v.name = BAG[v.bag]?.name || v.project; v.contents = BAG[v.bag]?.contents || "";
     let nid = id;
     if (p) Object.assign(p, v); else { nid = "k" + Date.now().toString(36); CFG.packs.push({ id: nid, ...v }) }
     closeM("#mPack"); persist().then(() => after(nid));
@@ -244,6 +253,56 @@ function openProj(id, after) {
   };
   delete $("#kDel").dataset.sure; $("#kDel").textContent = "刪除項目";
   openM("#mPack");
+}
+
+/* ---------- 包布種類編輯（名稱、內容、照片、小杯子／彎盆位置）---------- */
+function openBag(id, after) {
+  const b = id ? BAG[id] : null, B = { img: b?.img || "", newImg: null, photo: b?.photo || PACKS[0].photo, zones: JSON.parse(JSON.stringify(b?.zones || PACKS[0].zones)), mode: "" };
+  $("#bagT").textContent = b ? "編輯包布" : "新增包布";
+  $("#bName").value = b?.name || ""; $("#bCont").value = b?.contents || ""; $("#bagErr").textContent = "";
+  $("#bImgRow").hidden = !(DB || (EXT && CONFIG.sheetUrl));
+  $("#bDel").hidden = !b; delete $("#bDel").dataset.sure; $("#bDel").textContent = "刪除包布";
+  const stage = $("#bStage"), im = stage.querySelector("img");
+  const draw = () => {
+    im.src = B.newImg || (B.img && IMGS[B.img]) || PHOTOS[B.photo]?.src || "";
+    for (const x of stage.querySelectorAll(".pz")) x.remove();
+    for (const z of B.zones) { const d = document.createElement("div"); d.className = "pz"; d.style.cssText = `left:${z.box[0]}%;top:${z.box[1]}%;width:${z.box[2]}%;height:${z.box[3]}%`; d.innerHTML = `<span>${esc(z.name)}</span>`; stage.append(d) }
+    for (const x of document.querySelectorAll("#mBag [data-zone]")) x.setAttribute("aria-pressed", x.dataset.zone === B.mode);
+    stage.classList.toggle("drawing", !!B.mode);
+  };
+  $("#bImg").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { B.newImg = await shrink(f); draw() } catch { toast("無法讀取這張圖片", 4000) } };
+  for (const x of document.querySelectorAll("#mBag [data-zone]")) x.onclick = () => { B.mode = B.mode === x.dataset.zone ? "" : x.dataset.zone; draw() };
+  $("#bNoZ").onclick = () => { B.zones = []; draw() };
+  let st = null;
+  stage.onpointerdown = e => { if (!B.mode) return; e.preventDefault(); const r = im.getBoundingClientRect(); st = { r, x: (e.clientX - r.left) / r.width * 100, y: (e.clientY - r.top) / r.height * 100 }; stage.setPointerCapture(e.pointerId) };
+  stage.onpointermove = e => {
+    if (!st) return; const { r } = st, x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 100;
+    const box = [r1(Math.max(0, Math.min(st.x, x))), r1(Math.max(0, Math.min(st.y, y))), r1(Math.abs(x - st.x)), r1(Math.abs(y - st.y))];
+    B.zones = B.zones.filter(z => z.id !== B.mode); B.zones.push({ id: B.mode, name: D[B.mode], box }); draw();
+  };
+  stage.onpointerup = () => { if (st) { st = null; B.mode = ""; draw() } };
+  draw();
+  $("#bagForm").onsubmit = async e => {
+    e.preventDefault();
+    const name = $("#bName").value.trim(); if (!name) { $("#bagErr").textContent = "請輸入包布名稱"; return }
+    let img = B.img;
+    if (B.newImg) {
+      const iid = "x" + Date.now().toString(36); $("#bagErr").textContent = "上傳照片中…";
+      if (!(await saveImg(iid, B.newImg))) { $("#bagErr").textContent = "照片上傳失敗（管理密碼錯誤或網路問題）"; return }
+      IMGS[iid] = B.newImg; img = iid; $("#bagErr").textContent = "";
+    }
+    const v = { name, contents: $("#bCont").value.trim(), img, zones: B.zones.filter(z => z.box[2] > 1 && z.box[3] > 1), pending: false };
+    if (!b) CFG.bags.push({ id: "g" + Date.now().toString(36), ...v });
+    else if (b.custom) Object.assign(CFG.bags.find(x => x.id === id), v);
+    else CFG.bagOver[id] = { ...(CFG.bagOver[id] || {}), ...v };
+    closeM("#mBag"); persist().then(after);
+  };
+  $("#bDel").onclick = () => {
+    if (!$("#bDel").dataset.sure) { $("#bDel").dataset.sure = 1; $("#bDel").textContent = "確定刪除？"; return }
+    if (b.custom) CFG.bags = CFG.bags.filter(x => x.id !== id); else CFG.bagOver[id] = { ...(CFG.bagOver[id] || {}), deleted: true };
+    closeM("#mBag"); persist().then(after);
+  };
+  openM("#mBag");
 }
 
 /* ---------- 情境與正確答案編輯 ---------- */
@@ -263,6 +322,7 @@ function openAns(id, pack, after) {
   const s = cur || { pack, title: "", story: "", order: "", required: [], avoid: {}, neutral: [], extra: null };
   $("#ansT").textContent = cur ? "編輯情境與正確答案" : "新增情境";
   $("#aTitle").value = s.title; $("#aStory").value = s.story; $("#aOrder").value = s.order || "";
+  $("#aBag").innerHTML = BAGS.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join(""); $("#aBag").value = bagOf(s);
   $("#aReq").innerHTML = (s.required.length ? s.required : [{}]).map(r => ansRow("req", r)).join("");
   $("#aAvoid").innerHTML = Object.entries(s.avoid || {}).map(([k, why]) => ansRow("avoid", { id: k, why })).join("");
   $("#aNeu").innerHTML = (s.neutral || []).map(k => ansRow("neu", { id: k })).join("");
@@ -279,7 +339,7 @@ function openAns(id, pack, after) {
   const item = r => { const o = { id: r.querySelector(".aI").value, dest: r.querySelector(".aD").value, pts: Math.max(0, +r.querySelector(".aP").value || 0) }; const al = r.dataset.alts && JSON.parse(r.dataset.alts); if (al) o.alts = al; if (r.querySelector(".aX")?.checked) o.extraCount = true; return o };
   $("#ansForm").onsubmit = e => {
     e.preventDefault();
-    const v = { pack: s.pack, title: $("#aTitle").value.trim(), story: $("#aStory").value.trim(), order: $("#aOrder").value.trim() };
+    const v = { pack: s.pack, bag: $("#aBag").value, title: $("#aTitle").value.trim(), story: $("#aStory").value.trim(), order: $("#aOrder").value.trim() };
     if (!v.title) { $("#ansErr").textContent = "請輸入情境標題"; return }
     v.required = rows("req").map(item);
     if (!v.required.length) { $("#ansErr").textContent = "請至少設定一項正確答案"; return }
@@ -486,9 +546,10 @@ function need(f) { player ? f() : askWho(f) }
 
 function play(g) {
   g.step = "play"; g.placed = []; g.hand = null; g.extraOn = false; g.start = Date.now(); g.limit = g.sc.timeLimit || CONFIG.challengeSeconds;
-  if (g.mode === "challenge") g.pack = null;
+  g.bag = null;
   const M = g.mode, el = $("#v-" + M);
-  const packPick = M === "challenge" ? `<div class="panel" id="packPick" style="margin-bottom:14px"><h3 style="margin:0 0 8px">第一步：醫師要做這個處置，該打開哪一種包布？</h3><div class="choices">${PK.map(p => `<button type="button" class="choice" data-k="${p.id}"><b>${esc(p.name)}</b><small>${esc(p.contents)}</small></button>`).join("")}</div></div>` : "";
+  const admin = CAN_EDIT && !PREVIEW && M === "practice";
+  const packPick = `<div class="panel" id="packPick" style="margin-bottom:14px"><h3 style="margin:0 0 8px">第一步：醫師要做這個處置，該打開哪一種包布？</h3><div class="choices bags">${BAGS.map(b => `<div class="cw"><button type="button" class="choice bagc" data-k="${b.id}">${bagSrc(b) ? `<span class="bimg" style="background-image:url(${bagSrc(b)})"></span>` : ""}<b>${esc(b.name)}</b><small>${esc(b.contents || "")}</small></button>${admin ? `<button type="button" class="edt" data-b="${b.id}">編輯包布</button>` : ""}</div>`).join("")}${admin ? `<button type="button" class="choice addc" id="addBag"><b>＋ 新增包布</b><small>例如：腰椎穿刺包</small></button>` : ""}</div>${admin ? `<p class="note">管理者：正確答案是「${esc(BAG[bagOf(g.sc)]?.name || "未設定")}」（可在情境的「編輯情境與答案」更改）</p>` : ""}</div>`;
   el.innerHTML = `
     <div class="bar"><div><h2 style="margin:0">${esc(g.sc.title)}</h2><span class="note">${M === "practice" ? "練習模式" : "挑戰模式"}・${esc(player.name)}</span></div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="timer tm-${M}">0:00</span>
@@ -496,7 +557,7 @@ function play(g) {
     <div class="story">${DOC}<div><b>情境</b><p>${esc(g.sc.story)}</p></div></div>
     <div class="doc" id="doc-${M}" role="alert">${DOC}<div id="docT-${M}"></div></div>
     ${packPick}
-    <div class="ws2" id="ws-${M}" ${M === "challenge" ? "hidden" : ""}>
+    <div class="ws2" id="ws-${M}" hidden>
       <div class="pstage" id="ps-${M}"><img alt="打開的包布" draggable="false"><span class="ph" id="pn-${M}"></span></div>
       <div style="display:grid;gap:12px;align-content:start">
         <div class="hand" id="hand-${M}"></div>
@@ -509,23 +570,23 @@ function play(g) {
   el.querySelector(".hint")?.addEventListener("click", () => hint(g));
   el.querySelector(`#ps-${M}`).addEventListener("click", e => packClick(g, e));
   el.querySelector(`#cart-${M}`).addEventListener("click", e => { if (e.target.closest(".chip")) return; if (g.hand) put(g, "cart") });
-  if (M === "challenge") {
-    for (const b of el.querySelectorAll("#packPick .choice")) b.onclick = () => { g.pack = b.dataset.k; el.querySelector("#packPick").remove(); el.querySelector(`#ws-${M}`).hidden = false; openPack(g) };
-  } else openPack(g);
+  for (const b of el.querySelectorAll("#packPick .bagc")) b.onclick = () => { g.bag = b.dataset.k; el.querySelector("#packPick").remove(); el.querySelector(`#ws-${M}`).hidden = false; openPack(g) };
+  for (const b of el.querySelectorAll("#packPick .edt")) b.onclick = () => openBag(b.dataset.b, () => { clearInterval(g.tick); play(g) });
+  el.querySelector("#addBag")?.addEventListener("click", () => openBag(null, () => { clearInterval(g.tick); play(g) }));
   drawPack(g);
   g.tick = setInterval(() => tick(g), 500); tick(g);
   el.scrollIntoView({ block: "start" });
 }
 function openPack(g) {
-  const p = PACK[g.pack], el = $("#v-" + g.mode);
-  el.querySelector(`#ps-${g.mode} img`).src = PHOTOS[p.photo].src;
-  el.querySelector(`#pn-${g.mode}`).textContent = `打開的${p.name}${p.pending ? "（示意照片）" : ""}`;
+  const p = BAG[g.bag], el = $("#v-" + g.mode);
+  el.querySelector(`#ps-${g.mode} img`).src = bagSrc(p);
+  el.querySelector(`#pn-${g.mode}`).textContent = `打開的${p.name}${p.pending && !p.img ? "（示意照片）" : ""}`;
   drawPack(g);
   toast(`已在工作車上打開「${p.name}」`);
 }
 function drawPack(g) {
   const M = g.mode, ps = $(`#ps-${M}`); if (!ps) return;
-  const zones = PACK[g.pack]?.zones || [];
+  const zones = BAG[g.bag]?.zones || [];
   for (const x of ps.querySelectorAll(".pz,.pi")) x.remove();
   for (const z of zones) { const d = document.createElement("div"); d.className = "pz"; d.style.cssText = `left:${z.box[0]}%;top:${z.box[1]}%;width:${z.box[2]}%;height:${z.box[3]}%`; d.innerHTML = `<span>${esc(z.name)}</span>`; ps.append(d) }
   g.placed.forEach((pl, i) => {
@@ -543,7 +604,7 @@ function drawPack(g) {
   h.innerHTML = (it ? `<div class="now">${mini(it)}<div style="flex:1"><b>手上：${esc(it.name)}</b><div class="note">點包布上的位置放下，或放工作車</div></div></div>
       <div style="display:flex;gap:8px"><button type="button" class="putCart" style="flex:1">放工作車</button><button type="button" class="putBack" style="flex:1">放回架上</button></div>`
     : `<div class="now empty"><span class="note">手上沒有用物。請到備物區拿取。</span></div>`) +
-    `<button class="sec big goPick" type="button" ${M === "challenge" && !g.pack ? "disabled" : ""}>前往備物區拿用物</button>`;
+    `<button class="sec big goPick" type="button" ${!g.bag ? "disabled" : ""}>前往備物區拿用物</button>`;
   if (it) { const c = h.querySelector(".now .crop,.now .ico"); c.style.cssText += ";width:56px;height:56px"; h.querySelector(".putCart").onclick = () => put(g, "cart"); h.querySelector(".putBack").onclick = () => { g.hand = null; drawPack(g) } }
   for (const c of ps.querySelectorAll(".pi .crop,.pi .ico")) c.style.cssText += ";width:44px;height:44px";
   h.querySelector(".goPick").onclick = () => openPicker(g);
@@ -554,7 +615,7 @@ function packClick(g, e) {
   if (!g.hand) { toast("請先到備物區拿用物"); return }
   const r = e.currentTarget.querySelector("img").getBoundingClientRect();
   const x = r1((e.clientX - r.left) / r.width * 100), y = r1((e.clientY - r.top) / r.height * 100);
-  const z = (PACK[g.pack].zones || []).find(z => x >= z.box[0] && x <= z.box[0] + z.box[2] && y >= z.box[1] && y <= z.box[1] + z.box[3]);
+  const z = (BAG[g.bag]?.zones || []).find(z => x >= z.box[0] && x <= z.box[0] + z.box[2] && y >= z.box[1] && y <= z.box[1] + z.box[3]);
   put(g, z ? z.id : "sterile", x, y);
 }
 function put(g, dest, x = 50, y = 50) {
@@ -585,7 +646,7 @@ function tick(g) {
   if (g.mode === "challenge") {
     const left = Math.max(0, g.limit - t);
     for (const e of els) { e.textContent = "剩 " + fmt(left); e.classList.toggle("low", left <= 30) }
-    if (!g.extraOn && g.sc.extra && g.pack && (t >= g.sc.extra.at * g.limit || g.placed.length >= 5)) extra(g);
+    if (!g.extraOn && g.sc.extra && g.bag && (t >= g.sc.extra.at * g.limit || g.placed.length >= 5)) extra(g);
     if (left <= 0) { toast("時間到！"); closeM("#mPick"); closeM("#mInfo"); finish(g) }
   } else for (const e of els) e.textContent = fmt(t);
 }
@@ -596,6 +657,7 @@ function extra(g) {
 }
 function hint(g) {
   const by = {}; for (const n of g.sc.required) by[n.dest] = (by[n.dest] || 0) + 1;
+  if (!g.bag) return toast(`提示：這個處置要打開「${BAG[bagOf(g.sc)]?.name || ""}」`, 5000);
   toast(`提示：共需 ${g.sc.required.length} 種用物｜` + Object.entries(by).map(([d, n]) => `${D[d]} ${n} 種`).join("、") + (g.sc.order ? `｜醫囑縫線 ${g.sc.order}` : ""), 6000);
 }
 
@@ -616,9 +678,9 @@ function evaluate(g) {
   const take1 = (id, pref) => { const p = left[id]; if (!p) return; const z = p[pref] > 0 ? pref : Object.keys(p).find(k => p[k] > 0); p[z]--; if (!tot(left, id)) delete left[id] };
   const has = (id, z) => (C[id]?.[z] || 0) > 0;
   const list = needs(g), max = list.reduce((a, n) => a + n.pts, 0) + 10;
-  const packOk = g.pack === g.sc.pack;
+  const right = bagOf(g.sc), packOk = g.bag === right;
   earned += packOk ? 10 : 0;
-  rows.push(packOk ? { k: "ok", t: `包布：${PACK[g.pack].name}`, s: 10 } : { k: "bad", t: `包布選錯：${PACK[g.pack]?.name || "未選"}`, d: `應選「${PACK[g.sc.pack].name}」`, s: 0 });
+  rows.push(packOk ? { k: "ok", t: `包布：${BAG[g.bag].name}`, s: 10 } : { k: "bad", t: `包布選錯：${BAG[g.bag]?.name || "未選"}`, d: `應選「${BAG[right]?.name || right}」`, s: 0, wrong: "包布：" + (BAG[g.bag]?.name || "未選") });
   for (const n of list) {
     const it = ITEM[n.id], tag = n.extra ? "（醫師追加）" : "";
     if (n.count > 1) {
@@ -664,9 +726,9 @@ function evaluate(g) {
 
 function finish(g) {
   if (g.step !== "play") return; g.step = "done"; clearInterval(g.tick);
-  if (!g.pack) g.pack = "";
+  if (!g.bag) g.bag = "";
   const r = evaluate(g);
-  const rec = { ts: Date.now(), name: player.name, staffId: player.id, mode: g.mode === "practice" ? "練習" : "挑戰", scenarioId: g.sc.id, scenario: g.sc.title, pack: PACK[g.pack]?.name || "未選", packOk: r.packOk, score: r.score, max: r.max, bonus: r.bonus, completion: r.completion, secs: r.secs, extra: !!g.extraOn, extraMet: r.extraMet, pen: r.pen, missing: r.rows.filter(x => x.miss).map(x => x.miss), wrong: r.rows.filter(x => x.wrong).map(x => x.wrong) };
+  const rec = { ts: Date.now(), name: player.name, staffId: player.id, mode: g.mode === "practice" ? "練習" : "挑戰", scenarioId: g.sc.id, scenario: g.sc.title, pack: BAG[g.bag]?.name || "未選", packOk: r.packOk, score: r.score, max: r.max, bonus: r.bonus, completion: r.completion, secs: r.secs, extra: !!g.extraOn, extraMet: r.extraMet, pen: r.pen, missing: r.rows.filter(x => x.miss).map(x => x.miss), wrong: r.rows.filter(x => x.wrong).map(x => x.wrong) };
   const grp = k => r.rows.filter(x => x.k === k);
   const li = x => `<li><span class="k-${x.k}">${x.k === "ok" ? "✓" : x.k === "warn" ? "△" : x.k === "neu" ? "–" : "✗"}</span><span>${esc(x.t)}${x.d ? `<small>${esc(x.d)}</small>` : ""}</span><span class="s k-${x.s > 0 ? "ok" : x.s < 0 ? "bad" : "mute"}">${x.s > 0 ? "+" : ""}${x.s}</span></li>`;
   const key = r.list.map(n => `<li><span class="k-ok">•</span><span>${esc(ITEM[n.id].name)}${n.count > 1 ? ` ×${n.count}` : ""}${n.extra ? "（醫師追加）" : ""}<small>${n.alts?.length ? "可接受替代：" + esc(n.alts.map(a => ITEM[a.id].name).join("、")) : ""}</small></span><span class="tag${n.dest === "cart" ? " cart" : ""}">${D[n.dest]}</span></li>`).join("");
