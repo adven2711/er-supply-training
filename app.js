@@ -56,20 +56,35 @@ document.addEventListener("click", e => { if (e.target.matches("[data-close]") |
 document.addEventListener("keydown", e => { if (e.key === "Escape") { const ms = [...document.querySelectorAll(".modal.on")].filter(m => m.id !== "mRes"); ms.sort((a, b) => getComputedStyle(b).zIndex - getComputedStyle(a).zIndex)[0]?.classList.remove("on") } });
 
 /* ---------- 學員 ---------- */
-let player = LS.get("er-player", null), afterWho = null;
+let player = null, afterWho = null;
 function drawWho() {
   const w = player && ACHIEVEMENTS.find(a => a.id === LS.get("er-wear-" + player.id, ""));
   $("#whoTxt").textContent = player ? `${player.name}（${player.id}）${w ? "・" + w.name : ""}` : "尚未登入學員";
-  $("#whoBtn").textContent = player ? "切換學員" : "輸入學員資料";
+  $("#whoBtn").textContent = "登出";
 }
 function askWho(then) { afterWho = then || null; $("#pName").value = player?.name || ""; $("#pId").value = player?.id || ""; $("#whoErr").textContent = ""; openM("#mWho") }
-$("#whoBtn").onclick = () => askWho();
+$("#whoBtn").onclick = () => { player = null; LS.set("er-player", null); drawWho(); showGate(true) };
+function showGate(clear) {
+  const last = LS.get("er-last", null) || LS.get("er-player", null);
+  $("#gName").value = clear ? "" : last?.name || ""; $("#gId").value = clear ? "" : last?.id || ""; $("#gErr").textContent = "";
+  $("#gate").hidden = false; ($("#gName").value ? $("#gate button") : $("#gName")).focus();
+}
+function setPlayer(name, id) {
+  player = { name, id }; LS.set("er-player", player); LS.set("er-last", player); drawWho();
+  syncMine(true).then(() => { if (view === "stats") drawStats() });
+}
+$("#gForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = $("#gName").value.trim(), id = $("#gId").value.trim();
+  if (!name || !id) { $("#gErr").textContent = "請填寫姓名與員工編號"; return }
+  setPlayer(name, id); $("#gate").hidden = true;
+  if (view === "stats") drawStats();
+});
 $("#whoForm").addEventListener("submit", e => {
   e.preventDefault();
   const name = $("#pName").value.trim(), id = $("#pId").value.trim();
   if (!name || !id) { $("#whoErr").textContent = "請填寫姓名與員工編號"; return }
-  player = { name, id }; LS.set("er-player", player); drawWho(); closeM("#mWho");
-  syncMine(true).then(() => { if (view === "stats") drawStats() }); if (view === "stats" && !afterWho) drawStats();
+  setPlayer(name, id); closeM("#mWho"); if (view === "stats" && !afterWho) drawStats();
   const f = afterWho; afterWho = null; f && f();
 });
 
@@ -748,7 +763,7 @@ const mapA = { m: makeMap($("#mapA"), "browse") }, mapB = { m: makeMap($("#mapB"
 MAPS.push(mapA.m, mapB.m);
 addEventListener("claude:export", e => e.detail?.setRows?.("#statBody table:last-of-type", LS.get("er-records", []).map(r => ({ 時間: new Date(r.ts).toLocaleString(), 員編: r.staffId, 姓名: r.name, 情境: r.scenario, 分數: r.score, 完成度: r.completion + "%" }))));
 function start(d) {
-  drawWho(); drawView(); ready.then(drawView); for (const m of MAPS) m.draw(); syncMine();
+  showGate(); drawWho(); drawView(); ready.then(drawView); for (const m of MAPS) m.draw();
   const h = location.hash.slice(1);
   show(h === "ach" ? "stats" : ["map", "practice", "challenge", "stats"].includes(h) ? h : d?.view || "map");
 }

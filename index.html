@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>急診備物王</title>
+<title>急診備物快手</title>
 <meta name="claude:search" content="護理教育用的醫療備物小遊戲。學員可在備物區照片地圖上點擊用物放大認識，並在練習或限時挑戰模式中依臨床情境選擇包布，再到備物區照片拿取縫線、空針、紗布等用物，放進包內、小杯子、彎盆或工作車，完成後顯示完成度、分數與錯誤說明。另有成績統計頁供教育組檢視。類似模擬備物、無菌技術訓練的互動遊戲。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -27,6 +27,23 @@ header{background:var(--teal);color:#fff}
 .brand{display:flex;align-items:center;gap:12px;padding-bottom:12px;margin-inline-end:auto}
 .brand h1{font-size:clamp(22px,3.4vw,32px);line-height:1.05;margin:0;font-weight:900}
 .brand small{display:block;font-size:13px;opacity:.85}
+.mark{flex:none;width:52px;height:52px;border-radius:14px;background:#fff;display:grid;place-items:center}
+.mark img{width:44px;height:auto;display:block}
+.credit{text-align:center;font-size:13px;color:#6b6b6b;padding:24px 16px 32px}
+#gate{position:fixed;inset:0;z-index:200;background:#fff;overflow:auto;display:grid;grid-template-rows:1fr auto;color:#1c2333}
+#gate[hidden]{display:none!important}
+#gate .gin{display:grid;place-items:center;padding:24px 16px}
+#gate .gbox{width:min(400px,100%);display:grid;gap:14px;text-align:center}
+#gate .glogo{width:min(300px,72vw);height:auto;margin:0 auto 4px;display:block}
+#gate p{margin:0;color:#4a5160}
+#gate form{display:grid;gap:12px;text-align:start}
+#gate label{font-weight:700;font-size:15px}
+#gate input{width:100%;font-size:17px;padding:12px 14px;border-radius:12px;border:1.5px solid #c9ced8;background:#fff;color:#1c2333}
+#gate input:focus-visible{outline:3px solid #22a447;outline-offset:1px;border-color:#22a447}
+#gate button{min-height:50px;border-radius:12px;border:0;background:#22a447;color:#fff;font-size:18px;font-weight:800;cursor:pointer}
+#gate button:hover{background:#1b8a3b}
+#gate .err{color:#c62828;min-height:1.2em;margin:0;font-size:14px}
+#gate .credit{color:#7a808c}
 .who{padding-bottom:12px;display:flex;gap:8px;align-items:center;font-size:14px}
 .who button{min-height:36px;padding:4px 10px;background:transparent;color:#fff;border-color:#ffffff66}
 nav{max-width:1240px;margin:0 auto;padding:0 16px;display:flex;gap:4px;overflow-x:auto}
@@ -220,8 +237,8 @@ th{font-size:13px;color:var(--mute)}
 <header>
   <div class="top">
     <div class="brand">
-      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect x="2" y="8" width="40" height="28" rx="5" fill="#fff"/><rect x="2" y="8" width="40" height="8" rx="4" fill="#e0352b"/><path d="M22 19v13M15.5 25.5h13" stroke="#0e5a5c" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="40" r="3" fill="#fff"/><circle cx="34" cy="40" r="3" fill="#fff"/></svg>
-      <div><h1>急診備物王</h1><small>外科備物區・包布準備・無菌技術</small></div>
+      <span class="mark"><img src="img/logo-mark.png" alt=""></span>
+      <div><h1>急診備物快手</h1><small>外科備物區・包布準備・無菌技術</small></div>
     </div>
     <div class="who"><button id="viewBtn" type="button" hidden aria-pressed="false">學員視角</button><span id="whoTxt">尚未登入學員</span><button id="whoBtn" type="button">輸入學員資料</button></div>
   </div>
@@ -250,6 +267,22 @@ th{font-size:13px;color:var(--mute)}
     <div id="statBody"></div>
   </section>
 </main>
+<footer class="credit">製作者：劉恒毅（F0050）</footer>
+
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gT">
+  <div class="gin"><div class="gbox">
+    <img class="glogo" src="img/logo.png" alt="急診備物快手 ER Prep Speedster">
+    <h2 id="gT" style="margin:0;font-size:22px">學員登入</h2>
+    <p>請輸入姓名與員工編號，作答紀錄與稱號會跟著您的員編保存。</p>
+    <form id="gForm">
+      <div><label for="gName">姓名</label><input id="gName" autocomplete="name" required></div>
+      <div><label for="gId">員工編號</label><input id="gId" autocomplete="username" autocapitalize="characters" required></div>
+      <p class="err" id="gErr"></p>
+      <button type="submit">登入開始訓練</button>
+    </form>
+  </div></div>
+  <div class="credit">製作者：劉恒毅（F0050）</div>
+</div>
 
 <div class="modal" id="mPick" role="dialog" aria-modal="true" aria-labelledby="pickT"><div class="box full">
   <div class="pickhead"><b id="pickT">備物區・點用物拿取</b><span class="timer" id="pickTm"></span><button type="button" class="sec" data-close>回到包布</button></div>
