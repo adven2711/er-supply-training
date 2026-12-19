@@ -659,7 +659,12 @@ const ready = (async () => {
   try {
     if (!window.claude?.use) {
       if (CONFIG.sheetUrl) {
-        const c = await loadSheetCfg(); if (c) { CFG = c; applyCfg() }
+        const c = await loadSheetCfg(), pre = window.PRESET_CFG;
+        if (c && !(pre?.updated > (c.updated || 0))) { CFG = c; applyCfg() }
+        else if (c && CAN_EDIT && LS.get("er-admin-key", "")) {
+          // 網站內建的設定比試算表新（例如從 Claude 預覽合併過來），管理者開啟時自動寫回試算表
+          fetch(CONFIG.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ type: "config", key: LS.get("er-admin-key", ""), cfg: CFG }) }).then(() => toast("已把最新設定同步到 Google 試算表")).catch(() => { });
+        }
         fetch(CONFIG.sheetUrl + "?type=imgs&t=" + Date.now()).then(r => r.json()).then(o => { if (o && typeof o === "object") Object.assign(IMGS, o) }).catch(() => { });
       }
       else { const c = CAN_EDIT && LS.get("er-cfg", null); if (c) { CFG = c; applyCfg() } }
