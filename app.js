@@ -538,14 +538,12 @@ function setup(mode) {
     bindEdit();
   } else {
     el.innerHTML = `<h2>挑戰模式</h2><p class="lead">隨機抽出臨床情境，限時 ${Math.round(CONFIG.challengeSeconds / 60)} 分鐘：先選對包布，再到備物區把用物拿回來放好。過程中醫師可能臨時追加用物！</p>
-      <div class="panel" style="display:grid;gap:12px;justify-items:start">
-        <div style="display:flex;gap:12px;align-items:center">${DOC}<div><b>計時開始後才會看到情境</b><div class="note">挑戰模式的備物區預設隱藏用物名稱，要靠外觀認出用物。剩餘時間可換成加分。</div></div></div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="pri" type="button" id="cGo">開始挑戰（隨機情境）</button>
-        <select id="cPick" aria-label="指定情境" style="width:auto"><option value="">或指定情境…</option>${SCN.map(s => `<option value="${s.id}">${esc(s.title)}</option>`).join("")}</select></div>
+      <div class="panel chal">
+        <img class="chalart" src="img/challenge.jpg" alt="限時挑戰：醫師緊急追加用物，護理師快手備物">
+        <ul class="chalrules"><li><b>計時開始後才會看到情境</b>，情境隨機抽出。</li><li>備物區可以勾「顯示名稱」看用物名稱。</li><li>完成率 80% 以上時，<b>剩餘時間可換成加分</b>（每剩 10 秒 +1 分）。</li></ul>
+        <button class="pri big" type="button" id="cGo">開始挑戰</button>
       </div>`;
-    const go = id => need(() => { g.sc = id ? SCN.find(s => s.id === id) : SCN[Math.floor(Math.random() * SCN.length)]; play(g) });
-    el.querySelector("#cGo").onclick = () => go("");
-    el.querySelector("#cPick").onchange = e => e.target.value && go(e.target.value);
+    el.querySelector("#cGo").onclick = () => need(() => { g.sc = SCN[Math.floor(Math.random() * SCN.length)]; play(g) });
   }
 }
 function need(f) { player ? f() : askWho(f) }
@@ -654,7 +652,7 @@ function fromBasket(g, i, how) {
   drawPack(g);
 }
 function openPicker(g) {
-  PICK = g; mapB.m.setHide(true, g.mode !== "challenge"); mapB.m.stack = ["@"]; mapB.m.draw();
+  PICK = g; mapB.m.setHide(true, true); mapB.m.stack = ["@"]; mapB.m.draw();
   $("#pickTm").className = `timer tm-${g.mode}`; tick(g); pickCount(g);
   openM("#mPick");
 }
@@ -747,7 +745,8 @@ function evaluate(g) {
   const completion = list.length ? Math.round(done / list.length * 100) : 0;
   const secs = Math.round((Date.now() - g.start) / 1000);
   const extraMet = !!g.extraOn && em === list.filter(n => n.extra).length;
-  return { extraMet, rows, list, done, total: list.length, pen, completion, secs, packOk };
+  const bonus = g.mode === "challenge" && completion >= 80 ? Math.floor(Math.max(0, g.limit - secs) / 10) : 0;
+  return { extraMet, rows, list, done, total: list.length, pen, completion, secs, packOk, bonus };
 }
 
 function finish(g) {
@@ -756,7 +755,7 @@ function finish(g) {
   if (left && !(g.sure > Date.now())) { g.sure = Date.now() + 6000; toast(`用物清單還有 ${left} 項沒有放置，不會計分。確定完成請再按一次「確認完成」`, 5000); return } g.step = "done"; clearInterval(g.tick);
   if (!g.bag) g.bag = "";
   const r = evaluate(g);
-  const rec = { ts: Date.now(), name: player.name, staffId: player.id, mode: g.mode === "practice" ? "練習" : "挑戰", scenarioId: g.sc.id, scenario: g.sc.title, pack: BAG[g.bag]?.name || "未選", packOk: r.packOk, score: r.done, max: r.total, bonus: 0, completion: r.completion, secs: r.secs, extra: !!g.extraOn, extraMet: r.extraMet, pen: r.pen, missing: r.rows.filter(x => x.miss).map(x => x.miss), wrong: r.rows.filter(x => x.wrong).map(x => x.wrong) };
+  const rec = { ts: Date.now(), name: player.name, staffId: player.id, mode: g.mode === "practice" ? "練習" : "挑戰", scenarioId: g.sc.id, scenario: g.sc.title, pack: BAG[g.bag]?.name || "未選", packOk: r.packOk, score: r.done, max: r.total, bonus: r.bonus, completion: r.completion, secs: r.secs, extra: !!g.extraOn, extraMet: r.extraMet, pen: r.pen, missing: r.rows.filter(x => x.miss).map(x => x.miss), wrong: r.rows.filter(x => x.wrong).map(x => x.wrong) };
   const grp = k => r.rows.filter(x => x.k === k);
   const li = x => `<li><span class="k-${x.k}">${x.k === "ok" ? "✓" : x.k === "warn" ? "△" : x.k === "neu" ? "–" : "✗"}</span><span>${esc(x.t)}${x.d ? `<small>${esc(x.d)}</small>` : ""}</span><span></span></li>`;
   const key = r.list.map(n => `<li><span class="k-ok">•</span><span>${esc(ITEM[n.id].name)}${n.count > 1 ? ` ×${n.count}` : ""}${n.extra ? "（醫師追加）" : ""}<small>${n.alts?.length ? "可接受替代：" + esc(n.alts.map(a => ITEM[a.id]?.name + (a.note ? `（${a.note}）` : "")).join("、")) : ""}</small></span><span class="tag${n.dest === "cart" ? " cart" : ""}">${D[n.dest]}</span></li>`).join("");
@@ -764,7 +763,7 @@ function finish(g) {
     <div class="score"><div><small>完成率</small><b>${r.completion}%</b><div class="meter"><i style="width:${r.completion}%"></i></div></div>
       <div><small>完成用物</small><b>${r.done} / ${r.total}</b><small>樣</small></div>
       <div><small>包布</small><b class="${r.packOk ? "k-ok" : "k-bad"}">${r.packOk ? "一次選對" : g.bag ? `選錯 ${(g.bagTries || []).length} 次` : "未選"}</b></div>
-      <div><small>用時</small><b>${fmt(r.secs)}</b></div></div>
+      <div><small>用時</small><b>${fmt(r.secs)}</b>${g.mode === "challenge" ? `<small>${r.bonus ? `剩餘時間加分 +${r.bonus}` : r.completion >= 80 ? "沒有剩餘時間" : "完成率 80% 以上才有時間加分"}</small>` : ""}</div></div>
     <div class="save" id="saveSt">儲存成績中…</div>
     <div id="newAch"></div>
     ${grp("bad").length ? `<h3>需要修正</h3><ul class="rl">${grp("bad").map(li).join("")}</ul>` : ""}
