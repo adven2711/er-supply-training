@@ -74,6 +74,14 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0 0 6px}
 .imgrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .cw{position:relative;display:grid}
 .cw .choice{padding-bottom:40px}
+.addc{border:2px dashed var(--line);background:transparent;place-content:center;text-align:center}
+.addc b{color:var(--teal)}
+#mAns fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px;display:grid;gap:8px}
+#mAns legend{font-weight:700;padding:0 6px}
+.arow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.arow .aI{flex:1 1 220px}.arow .aD{flex:0 1 120px}.arow .aP{width:72px}.arow .aR{flex:1 1 220px}
+.arow .rm{min-width:40px}.arow .full{flex-basis:100%}.arow .ck{display:flex;gap:4px;align-items:center;font-size:14px}
+.ta{width:100%;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line)}
 .cw .edt{position:absolute;right:8px;bottom:8px;font-size:13px;padding:4px 10px}
 .achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:12px}
 .ach{display:grid;justify-items:center;text-align:center;gap:4px;padding:14px 10px;border-radius:14px;background:#fff;border:1px solid var(--line)}
@@ -311,6 +319,37 @@ th{font-size:13px;color:var(--mute)}
       <div style="display:flex;gap:8px"><button type="button" id="eDel" style="color:var(--bad)">刪除</button><button type="button" id="eRedo">重新框選</button></div>
       <div style="display:flex;gap:8px"><button type="button" data-close>取消</button><button class="pri" type="submit">儲存</button></div>
     </div>
+  </form>
+</div></div>
+
+<div class="modal" id="mPack" role="dialog" aria-modal="true" aria-labelledby="packT"><div class="box">
+  <h2 id="packT">新增練習項目</h2>
+  <form id="packForm">
+    <div class="field"><label for="kProj">項目名稱</label><input id="kProj" placeholder="例：換藥" required></div>
+    <div class="field"><label for="kDesc">項目說明</label><input id="kDesc" placeholder="例：一般傷口換藥的備物"></div>
+    <div class="field"><label for="kName">使用的包布名稱</label><input id="kName" placeholder="例：換藥包（挑戰模式中學員要選對這個包布）"></div>
+    <div class="field"><label for="kCont">包布內容</label><input id="kCont" placeholder="例：鑷子 ×2、小杯子、彎盆"></div>
+    <p class="note">包布照片暫時沿用縫合包照片（小杯子、彎盆位置相同）。</p>
+    <p class="err" id="packErr"></p>
+    <div style="display:flex;gap:8px;justify-content:space-between"><button type="button" id="kDel" style="color:var(--bad)">刪除項目</button><div style="display:flex;gap:8px"><button type="button" data-close>取消</button><button class="pri" type="submit">儲存</button></div></div>
+  </form>
+</div></div>
+
+<div class="modal" id="mAns" role="dialog" aria-modal="true" aria-labelledby="ansT"><div class="box wide">
+  <h2 id="ansT">編輯情境與正確答案</h2>
+  <form id="ansForm">
+    <div class="field"><label for="aTitle">情境標題</label><input id="aTitle" required></div>
+    <div class="field"><label for="aStory">情境內容（學員看到的病人故事）</label><textarea id="aStory" rows="3" class="ta"></textarea></div>
+    <div class="field"><label for="aOrder">醫囑縫線（選填）</label><input id="aOrder" placeholder="例：Nylon 4-0；有填時，選了別的縫線會扣分"></div>
+    <fieldset><legend>正確答案：用物、放置位置、分數</legend><div id="aReq"></div><button type="button" data-add="req">＋ 新增一項</button></fieldset>
+    <fieldset><legend>不適合的用物（選了扣 5 分）</legend><div id="aAvoid"></div><button type="button" data-add="avoid">＋ 新增一項</button></fieldset>
+    <fieldset><legend>不計分的用物（拿了不加分也不扣分，如手套、Lidocaine）</legend><div id="aNeu"></div><button type="button" data-add="neu">＋ 新增一項</button></fieldset>
+    <fieldset><legend>挑戰模式：醫師臨時追加（選填）</legend>
+      <div class="field"><label for="aSay">醫師說的話</label><input id="aSay" placeholder="例：醫師：再給我一包 3×3 紗布。"></div>
+      <div id="aExt"></div><button type="button" data-add="ext">＋ 新增追加用物</button><p class="note">勾「多一份」表示同一樣用物要再多準備一份。</p></fieldset>
+    <p class="note">沒有出現在清單中的用物，請先到「備物區地圖」框選後再回來選。</p>
+    <p class="err" id="ansErr"></p>
+    <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><div style="display:flex;gap:8px"><button type="button" id="aDel" style="color:var(--bad)">刪除情境</button><button type="button" id="aReset">恢復預設答案</button></div><div style="display:flex;gap:8px"><button type="button" data-close>取消</button><button class="pri" type="submit">儲存</button></div></div>
   </form>
 </div></div>
 
