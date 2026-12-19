@@ -68,7 +68,7 @@ $("#whoForm").addEventListener("submit", e => {
   e.preventDefault();
   const name = $("#pName").value.trim(), id = $("#pId").value.trim();
   if (!name || !id) { $("#whoErr").textContent = "請填寫姓名與員工編號"; return }
-  player = { name, id }; LS.set("er-player", player); drawWho(); closeM("#mWho"); if (view === "stats" && !afterWho) drawStats(); if (view === "ach" && !afterWho) drawAch();
+  player = { name, id }; LS.set("er-player", player); drawWho(); closeM("#mWho"); if (view === "stats" && !afterWho) drawStats();
   const f = afterWho; afterWho = null; f && f();
 });
 
@@ -80,7 +80,6 @@ function show(v) {
   for (const s of document.querySelectorAll(".view")) s.classList.toggle("on", s.id === "v-" + v);
   if ((v === "practice" || v === "challenge") && !G[v]) setup(v);
   if (v === "stats") drawStats();
-  if (v === "ach") drawAch();
   if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v);
 }
 for (const b of document.querySelectorAll("nav button")) b.onclick = () => show(b.dataset.v);
@@ -602,18 +601,19 @@ const MEDAL = (on) => `<svg viewBox="0 0 64 72" aria-hidden="true"><path d="M18 
 function achCard(a, on, ts, worn) {
   return `<button type="button" class="ach${on ? " on" : ""}${worn ? " worn" : ""}" data-a="${a.id}" ${on ? "" : "disabled"}>${MEDAL(on)}<b>${esc(a.name)}</b><small>${esc(a.desc)}</small>${ts ? `<small class="when">${new Date(ts).toLocaleDateString()} 獲得${worn ? "・配戴中" : ""}</small>` : ""}</button>`;
 }
-function drawAch() {
-  const el = $("#achBody");
-  if (!player) { $("#achLead").textContent = "請先輸入姓名與員工編號，才能查看自己的稱號。"; el.innerHTML = `<button class="pri" type="button" id="aWho">輸入學員資料</button>`; $("#aWho").onclick = () => askWho(drawAch); return }
+function achPanel() {
   const k = "er-ach-" + player.id, got = LS.get(k, {});
   for (const a of unlocked(myRecs())) got[a.id] ||= Date.now();
   LS.set(k, got);
   const wear = LS.get("er-wear-" + player.id, "");
   const n = ACHIEVEMENTS.filter(a => got[a.id]).length;
-  $("#achLead").textContent = `${player.name} 已收集 ${n} / ${ACHIEVEMENTS.length} 個稱號。點已獲得的稱號，可以配戴在名字旁邊。`;
-  el.innerHTML = `<div class="meter big"><i style="width:${n / ACHIEVEMENTS.length * 100}%"></i></div><div class="achs">${ACHIEVEMENTS.map(a => achCard(a, !!got[a.id], got[a.id], wear === a.id)).join("")}</div>
-    <p class="note">稱號紀錄存在這台裝置；換裝置作答會重新累積。</p>`;
-  for (const b of el.querySelectorAll(".ach.on")) b.onclick = () => { LS.set("er-wear-" + player.id, wear === b.dataset.a ? "" : b.dataset.a); drawWho(); drawAch() };
+  return `<div class="panel" style="margin-bottom:16px" id="achP"><div class="bar"><h3 style="margin:0">我的稱號 ${n} / ${ACHIEVEMENTS.length}</h3><small class="note">點已獲得的稱號，可配戴在名字旁邊</small></div>
+    <div class="meter big"><i style="width:${n / ACHIEVEMENTS.length * 100}%"></i></div><div class="achs">${ACHIEVEMENTS.map(a => achCard(a, !!got[a.id], got[a.id], wear === a.id)).join("")}</div>
+    <p class="note">稱號紀錄存在這台裝置；換裝置作答會重新累積。</p></div>`;
+}
+function bindAch() {
+  const wear = LS.get("er-wear-" + player.id, "");
+  for (const b of document.querySelectorAll("#achP .ach.on")) b.onclick = () => { LS.set("er-wear-" + player.id, wear === b.dataset.a ? "" : b.dataset.a); drawWho(); drawStats() };
 }
 
 /* ---------- 儲存 ---------- */
@@ -678,7 +678,8 @@ async function drawStats() {
     recs = recs.filter(r => r.staffId === player.id); src = `${player.name}（${player.id}）的個人成績`;
   }
   lead.textContent = `資料來源：${src}・共 ${recs.length} 筆`;
-  if (!recs.length) { body.innerHTML = `<div class="panel"><p>還沒有作答紀錄。完成一次練習或挑戰後，成績會出現在這裡。</p></div>`; return }
+  const ach = admin ? "" : achPanel();
+  if (!recs.length) { body.innerHTML = ach + `<div class="panel"><p>還沒有作答紀錄。完成一次練習或挑戰後，成績會出現在這裡。</p></div>`; if (!admin) bindAch(); return }
   const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
   const people = {}; for (const r of recs) { const p = people[r.staffId] ||= { name: r.name, unit: r.unit, n: 0, best: 0, comp: [], last: 0 }; p.n++; p.best = Math.max(p.best, r.score); p.comp.push(r.completion); p.last = Math.max(p.last, r.ts) }
   const bySc = {}; for (const r of recs) (bySc[r.scenario] ||= []).push(r.completion);
@@ -686,19 +687,21 @@ async function drawStats() {
   const bars = (arr, unit, red, maxv) => arr.length ? `<div class="bars">${arr.map(([l, v]) => `<div class="brow"><span>${esc(l)}</span><span class="t"><i class="${red ? "r" : ""}" style="width:${v / (maxv || Math.max(...arr.map(a => a[1]))) * 100}%"></i></span><b>${v}${unit}</b></div>`).join("")}</div>` : `<p class="note">無資料</p>`;
   const d = t => { const x = new Date(t); return `${x.getMonth() + 1}/${x.getDate()} ${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}` };
   const shown = recs.filter(r => !statQ || (r.name + r.staffId + r.scenario + r.unit).toLowerCase().includes(statQ));
+  const titles = id => unlocked(recs.filter(r => r.staffId === id).sort((a, b) => a.ts - b.ts)).map(a => a.name);
   body.innerHTML = `
-    <div class="kpis">${admin ? `<div><small>學員人數</small><b>${Object.keys(people).length}</b></div>` : ""}<div><small>作答次數</small><b>${recs.length}</b></div>
+    ${ach}<div class="kpis">${admin ? `<div><small>學員人數</small><b>${Object.keys(people).length}</b></div>` : ""}<div><small>作答次數</small><b>${recs.length}</b></div>
       <div><small>平均分數</small><b>${avg(recs.map(r => r.score))}</b></div><div><small>平均完成度</small><b>${avg(recs.map(r => r.completion))}%</b></div></div>
     <div class="cols2">
       <div class="panel"><h3 style="margin-top:0">各情境平均完成度</h3>${bars(Object.entries(bySc).map(([k, v]) => [k, avg(v)]), "%", false, 100)}</div>
       <div class="panel"><h3 style="margin-top:0">最常漏拿</h3>${bars(freq("missing"), "次", true)}</div>
       <div class="panel"><h3 style="margin-top:0">最常拿錯／放錯</h3>${bars(freq("wrong"), "次", true)}</div>
     </div>
-    <div class="panel" style="margin-bottom:16px" ${admin ? "" : "hidden"}><h3 style="margin-top:0">學員總覽</h3><div class="scroll"><table class="stack"><thead><tr><th>員編</th><th>姓名</th><th>次數</th><th>最佳分</th><th>平均完成度</th><th>最近作答</th></tr></thead><tbody>
-      ${Object.entries(people).map(([id, p]) => `<tr><td>${esc(id)}</td><td>${esc(p.name)}</td><td>${p.n}</td><td>${p.best}</td><td>${avg(p.comp)}%</td><td>${d(p.last)}</td></tr>`).join("")}</tbody></table></div></div>
+    <div class="panel" style="margin-bottom:16px" ${admin ? "" : "hidden"}><h3 style="margin-top:0">學員總覽</h3><div class="scroll"><table class="stack"><thead><tr><th>員編</th><th>姓名</th><th>次數</th><th>最佳分</th><th>平均完成度</th><th>最近作答</th><th>稱號</th></tr></thead><tbody>
+      ${Object.entries(people).map(([id, p]) => { const t = admin ? titles(id) : []; return `<tr><td>${esc(id)}</td><td>${esc(p.name)}</td><td>${p.n}</td><td>${p.best}</td><td>${avg(p.comp)}%</td><td>${d(p.last)}</td><td>${t.length}／${ACHIEVEMENTS.length}<small class="note" style="display:block">${esc(t.join("、"))}</small></td></tr>` }).join("")}</tbody></table></div></div>
     <div class="panel"><div class="bar"><h3 style="margin:0">作答明細</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="sQ" placeholder="搜尋姓名、員編、情境" aria-label="搜尋作答明細" style="width:220px"><button type="button" id="sCsv">複製 CSV（可貼到 Excel）</button></div></div>
       <div class="scroll"><table class="stack"><thead><tr><th>時間</th><th>員編</th><th>姓名</th><th>模式</th><th>情境</th><th>包布</th><th>分數</th><th>完成度</th><th>用時</th><th>漏拿／錯誤</th></tr></thead><tbody>
       ${shown.slice(0, 300).map(r => `<tr><td>${d(r.ts)}</td><td>${esc(r.staffId)}</td><td>${esc(r.name)}</td><td>${esc(r.mode)}</td><td>${esc(r.scenario)}</td><td>${r.packOk ? "✓" : "✗ "}${esc(r.pack)}</td><td>${r.score}/${r.max}</td><td>${r.completion}%</td><td>${fmt(r.secs)}</td><td>${esc([...(r.missing || []), ...(r.wrong || [])].join("、"))}</td></tr>`).join("")}</tbody></table></div></div>`;
+  if (!admin) bindAch();
   const q = $("#sQ"); q.value = statQ; q.oninput = () => { statQ = q.value.trim().toLowerCase(); const pos = q.selectionStart; drawStats().then(() => { const n = $("#sQ"); n.focus(); n.setSelectionRange(pos, pos) }) };
   $("#sCsv").onclick = async () => {
     const head = ["時間", "員編", "姓名", "模式", "情境", "包布", "包布正確", "分數", "滿分", "完成度%", "秒數", "漏拿", "錯誤"];
@@ -726,9 +729,9 @@ addEventListener("claude:export", e => e.detail?.setRows?.("#statBody table:last
 function start(d) {
   drawWho(); drawView(); ready.then(drawView); for (const m of MAPS) m.draw();
   const h = location.hash.slice(1);
-  show(["map", "practice", "challenge", "ach", "stats"].includes(h) ? h : d?.view || "map");
+  show(h === "ach" ? "stats" : ["map", "practice", "challenge", "stats"].includes(h) ? h : d?.view || "map");
 }
 window.claude?.hot?.snapshot?.(() => ({ view }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["map", "practice", "challenge", "ach", "stats"].includes(h) && h !== view) show(h) });
+addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["map", "practice", "challenge", "stats"].includes(h) && h !== view) show(h) });
 }
