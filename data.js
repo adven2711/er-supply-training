@@ -61,7 +61,8 @@ window.ITEMS = [
   { id: "razor", cat: "其他", name: "剃刀", desc: "備皮用。非無菌，放工作車。", sterile: false, crop: ["p4", 37, 11, 30, 15] },
   // 藥品／溶液
   { id: "lido", pour: true, cat: "藥品溶液", name: "Lidocaine 2% 20mL", desc: "局部麻醉劑（Xylocaine）。藥瓶外部非無菌，放工作車，由醫師以無菌空針抽取。", sterile: false, crop: ["p4", 10, 29, 20, 15] },
-  { id: "ns500", pour: true, cat: "藥品溶液", name: "N/S 0.9% 500mL", desc: "生理食鹽水 500mL。傷口縫合時倒入彎盆，供沖洗傷口。", sterile: false, crop: ["p2", 0, 59, 45, 27] },
+  { id: "ns500", pour: true, cat: "點滴輸液", name: "N/S 0.9% 500mL（點滴）", desc: "點滴輸液用的生理食鹽水 500mL（軟袋）。傷口沖洗請用瓶裝生理食鹽水。", sterile: false, crop: ["p2", 0, 59, 45, 27] },
+  { id: "nsbot", pour: true, cat: "藥品溶液", name: "生理食鹽水（瓶裝）", desc: "瓶裝生理食鹽水，傷口縫合、換藥時倒入彎盆供沖洗傷口。（照片待補）", sterile: false },
   { id: "lr", pour: true, cat: "藥品溶液", name: "Lactated Ringer's 500mL", desc: "乳酸林格氏液，靜脈輸液用，非傷口處置用物。", sterile: false, crop: ["p2", 54, 62, 32, 25] },
   { id: "ns20", pour: true, cat: "藥品溶液", name: "N/S 20mL 小瓶", desc: "生理食鹽水注射液 20mL（盒裝）。", sterile: false, crop: ["p10", 64, 44, 25, 10] },
   { id: "pvi", pour: true, cat: "藥品溶液", name: "優碘（Povidone-iodine）", desc: "皮膚消毒。倒入包內小杯子（杯內先放棉球）。", sterile: false, icon: "bottle" },
@@ -190,10 +191,11 @@ const SUTURE_BASE = [
   { id: "g33", dest: "sterile", pts: 10, alts: [{ id: "g44", pts: 5, note: "流程使用 3×3 紗布" }] },
   { id: "cball", dest: "cup", pts: 10 },
   { id: "pvi", dest: "cup", pts: 10 },
-  { id: "ns500", dest: "basin", pts: 10, alts: [{ id: "ns20", pts: 5, note: "沖洗用量建議用 N/S 500mL" }] }
+  { id: "nsbot", dest: "basin", pts: 10, alts: [{ id: "ns20", pts: 5, note: "沖洗用量建議用瓶裝生理食鹽水" }] }
 ];
 const SUTURE_AVOID = {
   lr: "Lactated Ringer's 為靜脈輸液，不用於傷口沖洗",
+  ns500: "點滴用的 N/S 500mL 是靜脈輸液，傷口沖洗請用瓶裝生理食鹽水",
   b20: "單純縫合不需刀片", ct28: "與本處置無關", foley: "與本處置無關", ng: "與本處置無關", penrose: "與本處置無關"
 };
 const NO_GOLD = "金把只在縫 5-0、6-0 或小傷口時才給";
@@ -249,9 +251,9 @@ window.SCENARIOS = [
       { id: "iodg", dest: "sterile", pts: 15, alts: [{ id: "vas", pts: 5, note: "膿瘍腔填塞以優紗為主" }] },
       { id: "cball", dest: "cup", pts: 5 },
       { id: "pvi", dest: "cup", pts: 10 },
-      { id: "ns500", dest: "basin", pts: 10 }
+      { id: "nsbot", dest: "basin", pts: 10 }
     ],
-    avoid: { n6: "膿瘍切開後通常不縫合", n5: "膿瘍切開後通常不縫合", n4: "膿瘍切開後通常不縫合，避免包住感染", b20: "切口小，不需大刀片", lr: "靜脈輸液，不用於傷口沖洗", ct28: "與本處置無關" },
+    avoid: { n6: "膿瘍切開後通常不縫合", n5: "膿瘍切開後通常不縫合", n4: "膿瘍切開後通常不縫合，避免包住感染", b20: "切口小，不需大刀片", ns500: "點滴用的 N/S 500mL 是靜脈輸液，傷口沖洗請用瓶裝生理食鹽水", lr: "靜脈輸液，不用於傷口沖洗", ct28: "與本處置無關" },
     neutral: ["lido", ...GLOVES],
     extra: { at: 0.35, say: "醫師：膿腔比想像中深，幫我準備一條 Penrose 引流管。", items: [{ id: "penrose", dest: "sterile", pts: 10 }] }
   },
