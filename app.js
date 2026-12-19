@@ -174,6 +174,7 @@ function makeMap(root, mode) {
     q(".tEdit").setAttribute("aria-pressed", m.edit);
     q(".edithelp").hidden = !m.edit;
     stage.classList.toggle("editing", m.edit);
+    stage.classList.toggle("learner", mode === "pick" || !(CAN_EDIT && !PREVIEW));
   };
   q(".tEdit").onclick = () => { m.edit = !m.edit; m.redo = null; m.draw(); if (m.edit) toast("編輯模式：拖曳空白處新增框，拖曳既有框可移動或改大小") };
   q(".tExport").onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(CFG, null, 1)); toast("已複製設定，可貼給 Claude 寫入正式版") } catch { toast("無法複製") } };
