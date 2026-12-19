@@ -315,7 +315,7 @@ const destOpts = sel => Object.entries(D).map(([k, v]) => `<option value="${k}"$
 function altRow(x = {}) { return `<div class="alt"><span class="arr">↳ 可接受替代</span><select class="tI">${itemOpts(x.id)}</select><input class="tN" placeholder="備註：為什麼原本的更好" value="${esc(x.note || "")}"><button type="button" class="rmA" aria-label="刪除替代">✕</button></div>` }
 function ansRow(kind, r = {}) {
   const del = `<button type="button" class="rm" aria-label="刪除這列">✕</button>`;
-  if (kind === "req" || kind === "ext") return `<div class="arow" data-k="${kind}"><div class="amain"><select class="aI">${itemOpts(r.id)}</select><select class="aD">${destOpts(r.dest || "sterile")}</select>${kind === "ext" ? `<label class="ck"><input type="checkbox" class="aX"${r.extraCount ? " checked" : ""}> 多一份</label>` : ""}${del}</div><div class="alts">${(r.alts || []).map(altRow).join("")}</div>${kind === "req" ? `<button type="button" class="addA">＋ 可接受替代</button>` : ""}</div>`;
+  if (kind === "req" || kind === "ext") return `<div class="arow" data-k="${kind}"><div class="amain"><select class="aI">${itemOpts(r.id)}</select><select class="aD">${destOpts(r.dest || "sterile")}</select>${kind === "ext" ? `<label class="ck"><input type="checkbox" class="aX"${r.extraCount ? " checked" : ""}> 多一份</label>` : ""}${del}${kind === "req" ? `<button type="button" class="addA" aria-label="新增可接受替代" title="新增可接受替代">＋</button>` : ""}</div><div class="alts">${(r.alts || []).map(altRow).join("")}</div></div>`;
   return `<div class="arow" data-k="avoid"><div class="amain"><select class="aI">${itemOpts(r.id)}</select><input class="aR" placeholder="提醒（學員拿了會看到，選填）" value="${esc(r.why || "")}">${del}</div></div>`;
 }
 function openAns(id, pack, after) {
@@ -554,8 +554,8 @@ function play(g) {
   g.step = "play"; g.placed = []; g.hand = null; g.basket = []; g.extraOn = false; g.start = Date.now(); g.limit = g.sc.timeLimit || CONFIG.challengeSeconds;
   g.bag = null;
   const M = g.mode, el = $("#v-" + M);
-  const admin = CAN_EDIT && !PREVIEW && M === "practice";
-  const packPick = `<div class="panel" id="packPick" style="margin-bottom:14px"><h3 style="margin:0 0 8px">第一步：醫師要做這個處置，該打開哪一種包布？</h3><div class="choices bags">${BAGS.map(b => `<div class="cw"><button type="button" class="choice bagc" data-k="${b.id}">${bagSrc(b) ? `<span class="bimg" style="background-image:url(${bagSrc(b)})"></span>` : ""}<b>${esc(b.name)}</b><small>${esc(b.contents || "")}</small></button>${admin ? `<button type="button" class="edt" data-b="${b.id}">編輯包布</button>` : ""}</div>`).join("")}${admin ? `<button type="button" class="choice addc" id="addBag"><b>＋ 新增包布</b><small>例如：腰椎穿刺包</small></button>` : ""}</div>${admin ? `<p class="note">管理者：正確答案是「${esc(BAG[bagOf(g.sc)]?.name || "未設定")}」（可在情境的「編輯情境與答案」更改）</p>` : ""}</div>`;
+  const admin = CAN_EDIT && !PREVIEW, right = bagOf(g.sc); g.bagTries = [];
+  const packPick = `<div class="panel" id="packPick" style="margin-bottom:14px"><h3 style="margin:0 0 8px">第一步：醫師要做這個處置，該打開哪一種包布？</h3><div class="choices bags">${BAGS.map(b => `<div class="cw"><button type="button" class="choice bagc" data-k="${b.id}">${bagSrc(b) ? `<span class="bimg" style="background-image:url(${bagSrc(b)})"></span>` : ""}<b>${esc(b.name)}</b><small>${esc(b.contents || "")}</small></button>${admin ? `<div class="bagadm">${b.id === right ? `<span class="rightTag">✓ 正確包布</span>` : `<button type="button" class="setR" data-b="${b.id}">設為正確</button>`}<button type="button" class="edt2" data-b="${b.id}">編輯包布</button></div>` : ""}</div>`).join("")}${admin ? `<button type="button" class="choice addc" id="addBag"><b>＋ 新增包布</b><small>例如：腰椎穿刺包</small></button>` : ""}</div>${admin ? `<p class="note">管理者：按「設為正確」指定這個情境的正確包布。學員選錯時會被提醒並重新選擇。</p>` : ""}<p class="bagmsg" id="bagMsg-${M}" role="alert"></p></div>`;
   el.innerHTML = `
     <div class="bar"><div><h2 style="margin:0">${esc(g.sc.title)}</h2><span class="note">${M === "practice" ? "練習模式" : "挑戰模式"}・${esc(player.name)}</span></div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="timer tm-${M}">0:00</span>
@@ -576,8 +576,21 @@ function play(g) {
   el.querySelector(".hint")?.addEventListener("click", () => hint(g));
   el.querySelector(`#ps-${M}`).addEventListener("click", e => packClick(g, e));
   el.querySelector(`#cart-${M}`).addEventListener("click", e => { if (e.target.closest(".chip")) return; if (g.hand) put(g, "cart") });
-  for (const b of el.querySelectorAll("#packPick .bagc")) b.onclick = () => { g.bag = b.dataset.k; el.querySelector("#packPick").remove(); el.querySelector(`#ws-${M}`).hidden = false; openPack(g) };
-  for (const b of el.querySelectorAll("#packPick .edt")) b.onclick = () => openBag(b.dataset.b, () => { clearInterval(g.tick); play(g) });
+  for (const b of el.querySelectorAll("#packPick .bagc")) b.onclick = () => {
+    const k = b.dataset.k;
+    if (k !== right) {
+      if (!g.bagTries.includes(k)) g.bagTries.push(k);
+      b.classList.add("nope"); b.disabled = true;
+      $(`#bagMsg-${M}`).textContent = `「${BAG[k]?.name}」不適合這個處置，請再想想要打開哪一種包布。`;
+      toast("包布選錯了，請重新選擇", 2500); return;
+    }
+    g.bag = k; el.querySelector("#packPick").remove(); el.querySelector(`#ws-${M}`).hidden = false; openPack(g);
+  };
+  for (const b of el.querySelectorAll("#packPick .setR")) b.onclick = () => {
+    const id = g.sc.id; CFG.scn[id] = { ...(CFG.scn[id] || {}), bag: b.dataset.b };
+    persist().then(() => { g.sc = SCN.find(s => s.id === id) || g.sc; clearInterval(g.tick); play(g) });
+  };
+  for (const b of el.querySelectorAll("#packPick .edt2")) b.onclick = () => openBag(b.dataset.b, () => { clearInterval(g.tick); play(g) });
   el.querySelector("#addBag")?.addEventListener("click", () => openBag(null, () => { clearInterval(g.tick); play(g) }));
   drawPack(g);
   g.tick = setInterval(() => tick(g), 500); tick(g);
@@ -695,8 +708,8 @@ function evaluate(g) {
   const take1 = (id, pref) => { const p = left[id]; if (!p) return; const z = p[pref] > 0 ? pref : Object.keys(p).find(k => p[k] > 0); p[z]--; if (!tot(left, id)) delete left[id] };
   const has = (id, z) => (C[id]?.[z] || 0) > 0;
   const list = needs(g);
-  const right = bagOf(g.sc), packOk = g.bag === right;
-  rows.push(packOk ? { k: "ok", t: `包布：${BAG[g.bag].name}` } : { k: "bad", t: `包布選錯：${BAG[g.bag]?.name || "未選"}`, d: `應選「${BAG[right]?.name || right}」`, wrong: "包布：" + (BAG[g.bag]?.name || "未選") });
+  const right = bagOf(g.sc), tries = g.bagTries || [], packOk = g.bag === right && !tries.length;
+  rows.push(packOk ? { k: "ok", t: `包布：${BAG[g.bag].name}` } : g.bag === right ? { k: "warn", t: `包布：先選錯 ${tries.length} 次才選對「${BAG[right]?.name}」`, d: "選錯：" + tries.map(x => BAG[x]?.name || x).join("、"), wrong: "包布：" + tries.map(x => BAG[x]?.name || x).join("、") } : { k: "bad", t: `包布未選`, d: `應選「${BAG[right]?.name || right}」`, wrong: "包布：未選" });
   if (!packOk) pen++;
   for (const n of list) {
     const it = ITEM[n.id], tag = n.extra ? "（醫師追加）" : "";
@@ -750,7 +763,7 @@ function finish(g) {
   $("#resBox").innerHTML = `<h2 id="resT" tabindex="-1">${esc(g.sc.title)}・結果</h2><p class="note">${esc(player.name)}（${esc(player.id)}）・${rec.mode}模式</p>
     <div class="score"><div><small>完成率</small><b>${r.completion}%</b><div class="meter"><i style="width:${r.completion}%"></i></div></div>
       <div><small>完成用物</small><b>${r.done} / ${r.total}</b><small>樣</small></div>
-      <div><small>包布</small><b class="${r.packOk ? "k-ok" : "k-bad"}">${r.packOk ? "正確" : "選錯"}</b></div>
+      <div><small>包布</small><b class="${r.packOk ? "k-ok" : "k-bad"}">${r.packOk ? "一次選對" : g.bag ? `選錯 ${(g.bagTries || []).length} 次` : "未選"}</b></div>
       <div><small>用時</small><b>${fmt(r.secs)}</b></div></div>
     <div class="save" id="saveSt">儲存成績中…</div>
     <div id="newAch"></div>
