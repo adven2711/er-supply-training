@@ -1,5 +1,5 @@
 /**
- * 急診備物王 — Google 試算表後台（成績＋框選設定）
+ * 急診備物王 — Google 試算表後台（成績＋框選設定＋用物圖片）
  * 用法：
  * 1. 建立一個 Google 試算表 →「擴充功能」→「Apps Script」
  * 2. 把本檔全部貼上，並把下面 ADMIN_KEY 改成您自己的管理密碼，儲存
@@ -24,6 +24,14 @@ function doPost(e) {
     sh.clear(); sh.getRange(1, 1, parts.length, 1).setValues(parts);
     return ContentService.createTextOutput("ok");
   }
+  if (r.type === "img") {
+    if (r.key !== ADMIN_KEY) return ContentService.createTextOutput("denied");
+    // 每張圖片一列：A 欄 id，B 欄起每格最多 45000 字
+    const sh = sheet_("圖片"), parts = [r.id];
+    for (let i = 0; i < r.data.length; i += 45000) parts.push(r.data.slice(i, i + 45000));
+    sh.appendRow(parts);
+    return ContentService.createTextOutput("ok");
+  }
   const sh = sheet_("成績");
   if (sh.getLastRow() === 0) sh.appendRow(HEAD);
   sh.appendRow([
@@ -40,6 +48,12 @@ function doGet(e) {
     const sh = sheet_("框選設定"), n = sh.getLastRow();
     if (!n) return out(null);
     return out(JSON.parse(sh.getRange(1, 1, n, 1).getValues().map(r => r[0]).join("")));
+  }
+  if (e.parameter.type === "imgs" || e.parameter.type === "hasimg") {
+    const sh = sheet_("圖片"), n = sh.getLastRow(), o = {};
+    if (n) for (const row of sh.getRange(1, 1, n, sh.getLastColumn()).getValues()) o[row[0]] = row.slice(1).join("");
+    if (e.parameter.type === "hasimg") return out({ ok: !!o[e.parameter.id] });
+    return out(o);
   }
   return out({ ok: true });
 }

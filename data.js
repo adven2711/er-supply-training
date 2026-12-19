@@ -170,9 +170,9 @@ const SUTURE_ZONES = [
   { id: "basin", name: "彎盆", box: [34, 41, 30, 33] }
 ];
 window.PACKS = [
-  { id: "suture", name: "傷口縫合包（小縫合包）", photo: "p12", zones: SUTURE_ZONES, contents: "持針器、止血鉗、剪刀、有齒／無齒鑷、小杯子 ×2、彎盆、洞巾" },
-  { id: "incision", name: "切開縫合包", photo: "p12", zones: SUTURE_ZONES, pending: true, contents: "內部照片待提供（暫以縫合包照片示意）" },
-  { id: "chest", name: "胸管置放包", photo: "p12", zones: SUTURE_ZONES, pending: true, contents: "內部照片待提供（暫以縫合包照片示意）" }
+  { id: "suture", project: "傷口縫合", projectDesc: "撕裂傷、切割傷等床邊傷口縫合的備物", name: "傷口縫合包（小縫合包）", photo: "p12", zones: SUTURE_ZONES, contents: "持針器、止血鉗、剪刀、有齒／無齒鑷、小杯子 ×2、彎盆、洞巾" },
+  { id: "incision", project: "切開引流", projectDesc: "膿瘍切開引流（I&D）的備物", name: "切開縫合包", photo: "p12", zones: SUTURE_ZONES, pending: true, contents: "內部照片待提供（暫以縫合包照片示意）" },
+  { id: "chest", project: "胸管置放", projectDesc: "氣胸、血胸床邊置放胸管的備物", name: "胸管置放包", photo: "p12", zones: SUTURE_ZONES, pending: true, contents: "內部照片待提供（暫以縫合包照片示意）" }
 ];
 
 /* 放置位置：sterile 包內／cup 小杯子／basin 彎盆／cart 工作車 */
@@ -197,6 +197,22 @@ const SUTURE_AVOID = {
   b20: "單純縫合不需刀片", ct28: "與本處置無關", foley: "與本處置無關", ng: "與本處置無關", penrose: "與本處置無關"
 };
 const NO_GOLD = "金把只在縫 5-0、6-0 或小傷口時才給";
+/* 成就稱號：test(R, S) 回傳 true 即獲得。R＝該學員的作答紀錄（舊到新），S＝所有情境 */
+const SUTURE_IDS = () => SCENARIOS.filter(s => s.pack === "suture").map(s => s.id);
+window.ACHIEVEMENTS = [
+  { id: "first", name: "初出茅廬", desc: "完成第一局練習或挑戰", test: R => R.length >= 1 },
+  { id: "diligent", name: "勤奮好學", desc: "練習模式中，每個情境都完成過一次", test: (R, S) => S.every(s => R.some(r => r.mode === "練習" && r.scenarioId === s.id)) },
+  { id: "sew", name: "臨行密密縫", desc: "挑戰模式中，傷口縫合包的情境完成率 100%", test: R => R.some(r => r.mode === "挑戰" && SUTURE_IDS().includes(r.scenarioId) && r.completion === 100) },
+  { id: "gold", name: "金把傳人", desc: "5-0 與 6-0 的縫合情境都拿到 100%", test: R => ["finger-lac", "face-lac"].every(id => R.some(r => r.scenarioId === id && r.completion === 100)) },
+  { id: "sterile", name: "無菌守護神", desc: "任一局完成度 100% 且完全沒有扣分", test: R => R.some(r => r.completion === 100 && r.pen === 0) },
+  { id: "fast", name: "急診快手", desc: "挑戰模式 90 秒內完成，且完成度 100%", test: R => R.some(r => r.mode === "挑戰" && r.completion === 100 && r.secs <= 90) },
+  { id: "ears", name: "使命必達", desc: "挑戰模式中，醫師臨時追加的用物全部備齊", test: R => R.some(r => r.mode === "挑戰" && r.extraMet) },
+  { id: "eye", name: "慧眼識包", desc: "挑戰模式連續 5 次選對包布", test: R => { let n = 0; for (const r of R) if (r.mode === "挑戰") { n = r.packOk ? n + 1 : 0; if (n >= 5) return true } return false } },
+  { id: "comeback", name: "越挫越勇", desc: "同一個情境再玩一次，分數比上次進步", test: R => R.some((r, i) => R.slice(0, i).some(o => o.scenarioId === r.scenarioId && r.score > o.score)) },
+  { id: "veteran", name: "百煉成鋼", desc: "累積完成 20 局", test: R => R.length >= 20 },
+  { id: "king", name: "急診備物王", desc: "挑戰模式中，所有情境都拿過 100%", test: (R, S) => S.every(s => R.some(r => r.mode === "挑戰" && r.scenarioId === s.id && r.completion === 100)) }
+];
+
 window.SCENARIOS = [
   {
     id: "leg-lac", pack: "suture", title: "小腿撕裂傷縫合", order: "Nylon 4-0",

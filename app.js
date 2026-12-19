@@ -15,7 +15,12 @@ function applyCfg() {
   for (const [id, v] of Object.entries(CFG.items)) if (!ITEM[id]) ITEM[id] = { id, ...v };
   ITEMS = Object.values(ITEM);
   HOT = { ...window.HOTSPOTS, ...CFG.hotspots };
+  CFG.text ||= {};
+  SCN = SCENARIOS.map(s => { const o = CFG.text["sc:" + s.id] || {}; return { ...s, title: o.title || s.title, story: o.desc || s.story } });
 }
+let SCN = [], IMGS = {};
+const projOf = p => { const o = CFG.text?.["pack:" + p.id] || {}; return { name: o.title || p.project || p.name, desc: o.desc || p.projectDesc || p.contents } };
+const imgOf = o => (o?.img && IMGS[o.img]) || "";
 applyCfg();
 const onMap = () => { const s = new Set(); for (const a of Object.values(HOT)) for (const h of a) if (h.item) s.add(h.item); return s };
 
@@ -34,8 +39,9 @@ function cropStyle(p, x, y, w, h) {
   return { r, css: `background-image:url(${PHOTOS[p].src});background-size:${10000 / w}% ${10000 / h}%;background-position:${px}% ${py}%;aspect-ratio:${r}` };
 }
 const icon = (it, w = "60%") => `<span class="ico"><svg viewBox="0 0 48 48" width="${w}" aria-hidden="true">${ICONS[it.icon] || ICONS.pack}</svg></span>`;
-const mini = it => it.crop ? `<span class="crop" style="${cropStyle(...it.crop).css}"></span>` : icon(it);
+const mini = it => imgOf(it) ? `<span class="crop" style="background:#000 url(${imgOf(it)}) center/cover"></span>` : it.crop ? `<span class="crop" style="${cropStyle(...it.crop).css}"></span>` : icon(it);
 function bigPic(crop, it) {
+  if (imgOf(it)) return `<img class="up" src="${imgOf(it)}" alt="">`;
   if (!crop) return `<span style="width:160px;display:grid">${icon(it || {}, "70%")}</span>`;
   const c = cropStyle(...crop);
   return `<span class="crop" style="${c.css};width:100%;max-width:${c.r >= 1 ? 440 : 300}px"></span>`;
@@ -43,7 +49,8 @@ function bigPic(crop, it) {
 const DOC = '<svg class="av" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="#d8efe9"/><circle cx="28" cy="23" r="10" fill="#f2c9a5"/><path d="M18 20c0-8 20-8 20 0v-3c0-5-20-5-20 0z" fill="#0e5a5c"/><path d="M10 52c2-12 10-16 18-16s16 4 18 16" fill="#fff"/><path d="M24 36l4 8 4-8" fill="none" stroke="#0e5a5c" stroke-width="2"/><rect x="20" y="25" width="16" height="7" rx="3" fill="#8fd0e8"/></svg>';
 
 function toast(t, ms = 2600) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), ms) }
-function openM(id) { $(id).classList.add("on"); $(id).querySelector("input,select,button:not(.x)")?.focus() }
+let ZM = 50;
+function openM(id) { $(id).style.zIndex = ++ZM; $(id).classList.add("on"); $(id).querySelector("input,select,button:not(.x)")?.focus() }
 function closeM(id) { $(id).classList.remove("on") }
 document.addEventListener("click", e => { if (e.target.matches("[data-close]") || e.target.classList.contains("modal")) { const m = e.target.closest(".modal"); if (m && m.id !== "mRes") m.classList.remove("on") } });
 document.addEventListener("keydown", e => { if (e.key === "Escape") { const ms = [...document.querySelectorAll(".modal.on")].filter(m => m.id !== "mRes"); ms.sort((a, b) => getComputedStyle(b).zIndex - getComputedStyle(a).zIndex)[0]?.classList.remove("on") } });
@@ -51,7 +58,8 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") { const ms =
 /* ---------- 學員 ---------- */
 let player = LS.get("er-player", null), afterWho = null;
 function drawWho() {
-  $("#whoTxt").textContent = player ? `${player.name}（${player.id}）` : "尚未登入學員";
+  const w = player && ACHIEVEMENTS.find(a => a.id === LS.get("er-wear-" + player.id, ""));
+  $("#whoTxt").textContent = player ? `${player.name}（${player.id}）${w ? "・" + w.name : ""}` : "尚未登入學員";
   $("#whoBtn").textContent = player ? "切換學員" : "輸入學員資料";
 }
 function askWho(then) { afterWho = then || null; $("#pName").value = player?.name || ""; $("#pId").value = player?.id || ""; $("#whoErr").textContent = ""; openM("#mWho") }
@@ -60,7 +68,7 @@ $("#whoForm").addEventListener("submit", e => {
   e.preventDefault();
   const name = $("#pName").value.trim(), id = $("#pId").value.trim();
   if (!name || !id) { $("#whoErr").textContent = "請填寫姓名與員工編號"; return }
-  player = { name, id }; LS.set("er-player", player); drawWho(); closeM("#mWho"); if (view === "stats" && !afterWho) drawStats();
+  player = { name, id }; LS.set("er-player", player); drawWho(); closeM("#mWho"); if (view === "stats" && !afterWho) drawStats(); if (view === "ach" && !afterWho) drawAch();
   const f = afterWho; afterWho = null; f && f();
 });
 
@@ -72,6 +80,7 @@ function show(v) {
   for (const s of document.querySelectorAll(".view")) s.classList.toggle("on", s.id === "v-" + v);
   if ((v === "practice" || v === "challenge") && !G[v]) setup(v);
   if (v === "stats") drawStats();
+  if (v === "ach") drawAch();
   if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v);
 }
 for (const b of document.querySelectorAll("nav button")) b.onclick = () => show(b.dataset.v);
@@ -86,13 +95,14 @@ function makeMap(root, mode) {
       <div class="edithelp" hidden><b>編輯中</b>：在空白處<b>拖曳</b>框出新用物；<b>拖曳框</b>可移動、拖<b>右下角黃色方塊</b>可改大小；<b>點一下框</b>可改名稱或刪除。改完自動儲存。
         <div class="nophoto"></div></div>
       <div class="areas" hidden></div><div class="stage"><img alt="" draggable="false"></div>
-      <label class="toggle"${mode === "pick" ? " hidden" : ""}><input type="checkbox" class="hideLbl"> 隱藏用物名稱（先猜再點開）</label>
+      <label class="toggle"><input type="checkbox" class="showLbl"> 顯示名稱</label>
     </div>`;
   const q = s => root.querySelector(s);
   const m = { mode, stack: ["@"], edit: false, redo: null, cur: () => m.stack[m.stack.length - 1] };
   const stage = q(".stage"), img = q(".stage img");
-  q(".hideLbl").onchange = e => stage.classList.toggle("hide-labels", e.target.checked);
-  m.setHide = v => { q(".hideLbl").checked = v; stage.classList.toggle("hide-labels", v) };
+  stage.classList.add("hide-labels");
+  q(".showLbl").onchange = e => stage.classList.toggle("hide-labels", !e.target.checked);
+  m.setHide = (v, canToggle = true) => { q(".showLbl").checked = !v; stage.classList.toggle("hide-labels", v); q(".toggle").hidden = !canToggle };
   m.go = p => { m.stack = p === "p11" ? ["p11"] : ["p11", p]; m.draw() };
   m.draw = () => {
     const p = m.cur(), ar = q(".areas"), cr0 = q(".crumbs");
@@ -124,7 +134,7 @@ function makeMap(root, mode) {
         if (m.edit) return;
         if (h.go) { m.stack.push(h.go); m.draw() }
         else if (it) showInfo(it, mode === "pick" ? take : null);
-        else showInfo({ name: label, desc: h.info || "", crop: [p, ...box] });
+        else showInfo({ name: label, desc: h.info || "", crop: [p, ...box], img: h.img });
       };
       stage.append(el);
     });
@@ -190,6 +200,25 @@ function showInfo(it, onTake) {
   openM("#mInfo");
 }
 
+/* ---------- 文字編輯（練習項目、情境）---------- */
+function openText(key, after) {
+  const [kind, id] = key.split(":");
+  const base = kind === "pack" ? (() => { const p = PACK[id]; return { title: p.project || p.name, desc: p.projectDesc || p.contents } })() : (() => { const s0 = SCENARIOS.find(x => x.id === id); return { title: s0.title, desc: s0.story } })();
+  const o = CFG.text[key] || {};
+  $("#textT").textContent = kind === "pack" ? "編輯練習項目" : "編輯情境";
+  $("#tTitleL").textContent = kind === "pack" ? "項目名稱" : "情境標題";
+  $("#tDescL").textContent = kind === "pack" ? "項目說明" : "情境內容（學員看到的病人故事）";
+  $("#tTitle").value = o.title || base.title; $("#tDesc").value = o.desc || base.desc;
+  $("#textForm").onsubmit = e => {
+    e.preventDefault();
+    const title = $("#tTitle").value.trim(), desc = $("#tDesc").value.trim();
+    CFG.text[key] = { title: title === base.title ? "" : title, desc: desc === base.desc ? "" : desc };
+    closeM("#mText"); persist().then(after);
+  };
+  $("#tReset").onclick = () => { delete CFG.text[key]; closeM("#mText"); persist().then(after) };
+  openM("#mText");
+}
+
 /* ---------- 框選編輯 ---------- */
 let CAN_EDIT = !window.claude?.use && /admin/.test(location.search), E = null;
 function openEdit(m, p, idx, box, keep) {
@@ -205,9 +234,40 @@ function openEdit(m, p, idx, box, keep) {
   $("#eLink").innerHTML = `<option value="">＋ 新用物</option>` + cand.map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("");
   $("#eLink").value = keep?.link ?? h?.item ?? "";
   $("#eDel").hidden = idx == null; $("#editErr").textContent = "";
+  E.img = (it ? it.img : h?.img) || ""; E.newImg = null;
+  $("#eImgBox").hidden = !(DB || (EXT && CONFIG.sheetUrl));
+  drawEImg();
   typeUI(); openM("#mEdit"); $("#eName").focus();
 }
-$("#eLink").onchange = () => { const it = ITEM[$("#eLink").value]; if (!it) return; $("#eName").value = it.name; $("#eDesc").value = it.desc || ""; $("#eCat").value = it.cat || ""; $("#eSt").value = it.pour ? "pour" : it.sterile ? "sterile" : "cart" };
+$("#eLink").onchange = () => { const it = ITEM[$("#eLink").value]; if (!it) return; $("#eName").value = it.name; $("#eDesc").value = it.desc || ""; $("#eCat").value = it.cat || ""; $("#eSt").value = it.pour ? "pour" : it.sterile ? "sterile" : "cart"; E.img = it.img || ""; E.newImg = null; drawEImg() };
+function drawEImg() {
+  const src = E.newImg || (E.img && IMGS[E.img]);
+  $("#eImgPrev").innerHTML = src ? `<img src="${src}" alt="自訂圖片">` : `<span class="note">目前使用照片裁切</span>`;
+  $("#eImgRm").hidden = !src;
+}
+function shrink(file) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { const k = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg", 0.78)) };
+    im.onerror = () => { URL.revokeObjectURL(u); rej() };
+    im.src = u;
+  });
+}
+$("#eImg").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { E.newImg = await shrink(f); drawEImg() } catch { toast("無法讀取這張圖片，請改用 JPG 或 PNG", 4000) } };
+$("#eImgRm").onclick = () => { E.newImg = null; E.img = ""; drawEImg() };
+async function saveImg(id, data) {
+  if (DB && CAN_EDIT) { try { await DB.doc("imgs/" + id).set({ data }); return true } catch { return false } }
+  if (EXT && CONFIG.sheetUrl) {
+    const key = await adminKey(); if (!key) return false;
+    try {
+      await fetch(CONFIG.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ type: "img", key, id, data }) });
+      const r = await (await fetch(CONFIG.sheetUrl + "?type=hasimg&id=" + encodeURIComponent(id) + "&t=" + Date.now())).json();
+      if (r?.ok) return true;
+      LS.set("er-admin-key", ""); return false;
+    } catch { return false }
+  }
+  return true;
+}
 const formVals = () => ({ link: $("#eLink").value, type: $("#eType").value, name: $("#eName").value.trim(), desc: $("#eDesc").value.trim(), cat: $("#eCat").value.trim(), st: $("#eSt").value, go: $("#eGo").value });
 function typeUI() { $("#editForm").className = "t-" + $("#eType").value }
 $("#eType").onchange = typeUI;
@@ -217,19 +277,26 @@ $("#eDel").onclick = () => {
   if (h.item?.startsWith("u")) delete CFG.items[h.item];
   CFG.hotspots[p] = arr; closeM("#mEdit"); persist();
 };
-$("#editForm").addEventListener("submit", e => {
+$("#editForm").addEventListener("submit", async e => {
   e.preventDefault();
   const v = formVals(), { p, idx, box } = E;
   if (!v.name) { $("#editErr").textContent = "請輸入名稱"; return }
+  let img = E.img;
+  if (E.newImg) {
+    const id = "x" + Date.now().toString(36);
+    $("#editErr").textContent = "上傳圖片中…";
+    if (!(await saveImg(id, E.newImg))) { $("#editErr").textContent = "圖片上傳失敗（管理密碼錯誤或網路問題），請再試一次"; return }
+    IMGS[id] = E.newImg; img = id; $("#editErr").textContent = "";
+  }
   const arr = [...(HOT[p] || [])], old = idx != null ? arr[idx] : null;
   let h;
   if (v.type === "item") {
     const id = v.link || "u" + Date.now().toString(36);
     if (old?.item && old.item !== id && old.item.startsWith("u")) delete CFG.items[old.item];
-    CFG.items[id] = { ...(CFG.items[id] || {}), name: v.name, desc: v.desc, cat: v.cat || "其他", sterile: v.st === "sterile", pour: v.st === "pour", crop: [p, ...box] };
+    CFG.items[id] = { ...(CFG.items[id] || {}), name: v.name, desc: v.desc, cat: v.cat || "其他", sterile: v.st === "sterile", pour: v.st === "pour", crop: [p, ...box], img };
     h = { item: id };
   } else if (v.type === "go") h = { box, label: v.name, go: v.go };
-  else h = { box, label: v.name, info: v.desc };
+  else h = { box, label: v.name, info: v.desc, img };
   if (old) arr[idx] = h; else arr.push(h);
   CFG.hotspots[p] = arr; closeM("#mEdit"); persist();
 });
@@ -282,23 +349,31 @@ function setup(mode) {
   const g = G[mode] = { mode, step: "setup", pack: null, sc: null, placed: [], hand: null };
   const el = $("#v-" + mode);
   if (mode === "practice") {
-    el.innerHTML = `<h2>練習模式</h2><p class="lead">不限時間。先選要打開的包布，再選一個練習情境。用物要到備物區拿，可隨時按「提示」。</p>
-      <h3>1. 選擇包布</h3><div class="choices" id="pPacks">${PACKS.map(p => `<button type="button" class="choice" data-k="${p.id}" aria-pressed="false"><b>${esc(p.name)}</b><small>${esc(p.contents)}</small></button>`).join("")}</div>
+    const admin = CAN_EDIT && !PREVIEW;
+    const card = (attr, title, desc, key) => `<div class="cw"><button type="button" class="choice" ${attr}><b>${esc(title)}</b><small>${esc(desc)}</small></button>${admin ? `<button type="button" class="edt" data-key="${key}">編輯文字</button>` : ""}</div>`;
+    el.innerHTML = `<h2>練習模式</h2><p class="lead">不限時間。先選練習項目，再選一個情境。用物要到備物區拿，可隨時按「提示」。</p>
+      <h3>1. 選擇項目</h3><div class="choices" id="pPacks">${PACKS.map(p => { const t = projOf(p); return card(`data-k="${p.id}" aria-pressed="${g.pack === p.id}"`, t.name, t.desc, "pack:" + p.id) }).join("")}</div>
       <div id="pSc" style="margin-top:18px"></div>`;
+    const showSc = () => {
+      const list = SCN.filter(s => s.pack === g.pack);
+      el.querySelector("#pSc").innerHTML = `<h3>2. 選擇練習情境</h3>` + (list.length ? `<div class="choices">${list.map(s => card(`data-s="${s.id}"`, s.title, s.story, "sc:" + s.id)).join("")}</div>` : `<p class="note">此項目尚未設定情境。</p>`);
+      for (const c of el.querySelectorAll("#pSc .choice")) c.onclick = () => need(() => { g.sc = SCN.find(s => s.id === c.dataset.s); play(g) });
+      bindEdit();
+    };
+    const bindEdit = () => { for (const b of el.querySelectorAll(".edt")) b.onclick = () => openText(b.dataset.key, () => { const k = g.pack; setup("practice"); if (k) el.querySelector(`#pPacks .choice[data-k="${k}"]`)?.click() }) };
     for (const b of el.querySelectorAll("#pPacks .choice")) b.onclick = () => {
       g.pack = b.dataset.k; for (const x of el.querySelectorAll("#pPacks .choice")) x.setAttribute("aria-pressed", x === b);
-      const list = SCENARIOS.filter(s => s.pack === g.pack);
-      el.querySelector("#pSc").innerHTML = `<h3>2. 選擇練習情境</h3>` + (list.length ? `<div class="choices">${list.map(s => `<button type="button" class="choice" data-s="${s.id}"><b>${esc(s.title)}</b><small>${esc(s.story)}</small></button>`).join("")}</div>` : `<p class="note">此包布尚未設定情境。</p>`);
-      for (const c of el.querySelectorAll("#pSc .choice")) c.onclick = () => need(() => { g.sc = SCENARIOS.find(s => s.id === c.dataset.s); play(g) });
+      showSc();
     };
+    bindEdit();
   } else {
     el.innerHTML = `<h2>挑戰模式</h2><p class="lead">隨機抽出臨床情境，限時 ${Math.round(CONFIG.challengeSeconds / 60)} 分鐘：先選對包布，再到備物區把用物拿回來放好。過程中醫師可能臨時追加用物！</p>
       <div class="panel" style="display:grid;gap:12px;justify-items:start">
         <div style="display:flex;gap:12px;align-items:center">${DOC}<div><b>計時開始後才會看到情境</b><div class="note">挑戰模式的備物區預設隱藏用物名稱，要靠外觀認出用物。剩餘時間可換成加分。</div></div></div>
         <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="pri" type="button" id="cGo">開始挑戰（隨機情境）</button>
-        <select id="cPick" aria-label="指定情境" style="width:auto"><option value="">或指定情境…</option>${SCENARIOS.map(s => `<option value="${s.id}">${esc(s.title)}</option>`).join("")}</select></div>
+        <select id="cPick" aria-label="指定情境" style="width:auto"><option value="">或指定情境…</option>${SCN.map(s => `<option value="${s.id}">${esc(s.title)}</option>`).join("")}</select></div>
       </div>`;
-    const go = id => need(() => { g.sc = id ? SCENARIOS.find(s => s.id === id) : SCENARIOS[Math.floor(Math.random() * SCENARIOS.length)]; play(g) });
+    const go = id => need(() => { g.sc = id ? SCN.find(s => s.id === id) : SCN[Math.floor(Math.random() * SCN.length)]; play(g) });
     el.querySelector("#cGo").onclick = () => go("");
     el.querySelector("#cPick").onchange = e => e.target.value && go(e.target.value);
   }
@@ -388,7 +463,7 @@ function pickBack(g, i) {
   const [pl] = g.placed.splice(i, 1); g.hand = pl.id; drawPack(g); toast(`拿回：${ITEM[pl.id].name}`, 1400);
 }
 function openPicker(g) {
-  PICK = g; mapB.m.setHide(g.mode === "challenge"); mapB.m.stack = ["@"]; mapB.m.draw();
+  PICK = g; mapB.m.setHide(true, g.mode !== "challenge"); mapB.m.stack = ["@"]; mapB.m.draw();
   $("#pickTm").className = `timer tm-${g.mode}`; tick(g);
   openM("#mPick");
 }
@@ -430,7 +505,7 @@ function needs(g) {
   return list;
 }
 function evaluate(g) {
-  const rows = [], C = {}; let earned = 0, pen = 0, met = 0;
+  const rows = [], C = {}; let earned = 0, pen = 0, met = 0, em = 0;
   for (const pl of g.placed) { const c = C[pl.id] ||= {}; c[pl.dest] = (c[pl.dest] || 0) + 1 }
   const left = JSON.parse(JSON.stringify(C));
   const tot = (o, id) => Object.values(o[id] || {}).reduce((a, b) => a + b, 0);
@@ -443,19 +518,19 @@ function evaluate(g) {
   for (const n of list) {
     const it = ITEM[n.id], tag = n.extra ? "（醫師追加）" : "";
     if (n.count > 1) {
-      if (tot(C, n.id) >= n.count) { take1(n.id, n.dest); earned += n.pts; met++; rows.push({ k: "ok", t: `${it.name} ×${n.count}${tag}`, s: n.pts }) }
+      if (tot(C, n.id) >= n.count) { take1(n.id, n.dest); earned += n.pts; met++; if (n.extra) em++; rows.push({ k: "ok", t: `${it.name} ×${n.count}${tag}`, s: n.pts }) }
       else rows.push({ k: "bad", t: `漏拿：${it.name} 需 ${n.count} 份${tag}`, d: `目前只有 ${tot(C, n.id)} 份`, s: 0, miss: it.name });
       continue;
     }
     if (left[n.id]) {
-      const ok = has(n.id, n.dest); take1(n.id, n.dest); met++;
+      const ok = has(n.id, n.dest); take1(n.id, n.dest); met++; if (n.extra) em++;
       if (ok) { earned += n.pts; rows.push({ k: "ok", t: `${it.name}${tag}`, d: `放在${D[n.dest]}`, s: n.pts }) }
       else { const s = Math.floor(n.pts / 2); earned += s; rows.push({ k: "warn", t: `${it.name}${tag}：位置錯誤`, d: `應放${D[n.dest]}`, s, wrong: it.name + "(位置)" }) }
       continue;
     }
     const alt = (n.alts || []).find(a => left[a.id]);
     if (alt) {
-      const ai = ITEM[alt.id], ok = has(alt.id, n.dest); take1(alt.id, n.dest); met++;
+      const ai = ITEM[alt.id], ok = has(alt.id, n.dest); take1(alt.id, n.dest); met++; if (n.extra) em++;
       const s = ok ? alt.pts : Math.floor(alt.pts / 2); earned += s;
       rows.push({ k: "warn", t: `${ai.name}${tag}：可接受，更好的選擇是 ${it.name}`, d: (alt.note || "") + (ok ? "" : `；且應放${D[n.dest]}`), s, better: it.name });
       continue;
@@ -479,14 +554,15 @@ function evaluate(g) {
   const completion = Math.round(met / list.length * 100);
   const secs = Math.round((Date.now() - g.start) / 1000);
   const bonus = g.mode === "challenge" && completion >= 80 ? Math.floor(Math.max(0, g.limit - secs) / 10) : 0;
-  return { rows, list, max, earned, pen, bonus, score: Math.max(0, earned - pen) + bonus, completion, secs, packOk };
+  const extraMet = !!g.extraOn && em === list.filter(n => n.extra).length;
+  return { extraMet, rows, list, max, earned, pen, bonus, score: Math.max(0, earned - pen) + bonus, completion, secs, packOk };
 }
 
 function finish(g) {
   if (g.step !== "play") return; g.step = "done"; clearInterval(g.tick);
   if (!g.pack) g.pack = "";
   const r = evaluate(g);
-  const rec = { ts: Date.now(), name: player.name, staffId: player.id, unit: player.unit || "", mode: g.mode === "practice" ? "練習" : "挑戰", scenarioId: g.sc.id, scenario: g.sc.title, pack: PACK[g.pack]?.name || "未選", packOk: r.packOk, score: r.score, max: r.max, bonus: r.bonus, completion: r.completion, secs: r.secs, extra: !!g.extraOn, missing: r.rows.filter(x => x.miss).map(x => x.miss), wrong: r.rows.filter(x => x.wrong).map(x => x.wrong) };
+  const rec = { ts: Date.now(), name: player.name, staffId: player.id, mode: g.mode === "practice" ? "練習" : "挑戰", scenarioId: g.sc.id, scenario: g.sc.title, pack: PACK[g.pack]?.name || "未選", packOk: r.packOk, score: r.score, max: r.max, bonus: r.bonus, completion: r.completion, secs: r.secs, extra: !!g.extraOn, extraMet: r.extraMet, pen: r.pen, missing: r.rows.filter(x => x.miss).map(x => x.miss), wrong: r.rows.filter(x => x.wrong).map(x => x.wrong) };
   const grp = k => r.rows.filter(x => x.k === k);
   const li = x => `<li><span class="k-${x.k}">${x.k === "ok" ? "✓" : x.k === "warn" ? "△" : x.k === "neu" ? "–" : "✗"}</span><span>${esc(x.t)}${x.d ? `<small>${esc(x.d)}</small>` : ""}</span><span class="s k-${x.s > 0 ? "ok" : x.s < 0 ? "bad" : "mute"}">${x.s > 0 ? "+" : ""}${x.s}</span></li>`;
   const key = r.list.map(n => `<li><span class="k-ok">•</span><span>${esc(ITEM[n.id].name)}${n.count > 1 ? ` ×${n.count}` : ""}${n.extra ? "（醫師追加）" : ""}<small>${n.alts?.length ? "可接受替代：" + esc(n.alts.map(a => ITEM[a.id].name).join("、")) : ""}</small></span><span class="tag${n.dest === "cart" ? " cart" : ""}">${D[n.dest]}</span></li>`).join("");
@@ -496,6 +572,7 @@ function finish(g) {
       <div><small>用時</small><b>${fmt(r.secs)}</b></div>
       <div><small>扣分</small><b class="k-bad">${r.pen ? "-" + r.pen : 0}</b></div></div>
     <div class="save" id="saveSt">儲存成績中…</div>
+    <div id="newAch"></div>
     ${grp("bad").length ? `<h3>需要修正</h3><ul class="rl">${grp("bad").map(li).join("")}</ul>` : ""}
     ${grp("warn").length ? `<h3>可以更好</h3><ul class="rl">${grp("warn").map(li).join("")}</ul>` : ""}
     <h3>做對了</h3><ul class="rl">${grp("ok").map(li).join("") || "<li><span></span><span>—</span><span></span></li>"}</ul>
@@ -506,7 +583,37 @@ function finish(g) {
   $("#rAgain").onclick = () => { closeM("#mRes"); g.step = "play"; play(g) };
   $("#rMenu").onclick = () => { closeM("#mRes"); setup(g.mode) };
   $("#rCopy").onclick = async () => { try { await navigator.clipboard.writeText(`${rec.name}\t${rec.staffId}\t${rec.mode}\t${rec.scenario}\t${rec.score}/${rec.max}\t完成度${rec.completion}%\t${fmt(rec.secs)}\t漏:${rec.missing.join("、")}\t錯:${rec.wrong.join("、")}`); toast("已複製") } catch { toast("無法複製，請截圖") } };
+  const fresh = checkAch(rec);
+  if (fresh.length) {
+    $("#newAch").innerHTML = `<div class="newach"><b>獲得新稱號！</b><div class="achs">${fresh.map(a => achCard(a, true)).join("")}</div></div>`;
+    toast("獲得新稱號：" + fresh.map(a => a.name).join("、"), 5000);
+  }
   saveRec(rec).then(t => $("#saveSt").textContent = t);
+}
+/* ---------- 成就 ---------- */
+const myRecs = (extra) => { const R = LS.get("er-records", []).filter(r => player && r.staffId === player.id); if (extra) R.push(extra); return R.sort((a, b) => a.ts - b.ts) };
+function unlocked(R) { const out = []; for (const a of ACHIEVEMENTS) { try { if (a.test(R, SCENARIOS)) out.push(a) } catch { } } return out }
+function checkAch(rec) {
+  const k = "er-ach-" + player.id, got = LS.get(k, {}), fresh = [];
+  for (const a of unlocked(myRecs(rec))) if (!got[a.id]) { got[a.id] = rec.ts; fresh.push(a) }
+  LS.set(k, got); return fresh;
+}
+const MEDAL = (on) => `<svg viewBox="0 0 64 72" aria-hidden="true"><path d="M18 2h12l-6 22h-12z" fill="${on ? "#e0352b" : "#b9b9b9"}"/><path d="M34 2h12l6 22h-12z" fill="${on ? "#0e5a5c" : "#9a9a9a"}"/><circle cx="32" cy="44" r="24" fill="${on ? "#f2b632" : "#d6d6d6"}" stroke="${on ? "#b37a08" : "#a8a8a8"}" stroke-width="4"/><path d="M32 30l4.3 8.7 9.6 1.4-7 6.8 1.7 9.6-8.6-4.5-8.6 4.5 1.7-9.6-7-6.8 9.6-1.4z" fill="${on ? "#fff7d6" : "#f2f2f2"}"/></svg>`;
+function achCard(a, on, ts, worn) {
+  return `<button type="button" class="ach${on ? " on" : ""}${worn ? " worn" : ""}" data-a="${a.id}" ${on ? "" : "disabled"}>${MEDAL(on)}<b>${esc(a.name)}</b><small>${esc(a.desc)}</small>${ts ? `<small class="when">${new Date(ts).toLocaleDateString()} 獲得${worn ? "・配戴中" : ""}</small>` : ""}</button>`;
+}
+function drawAch() {
+  const el = $("#achBody");
+  if (!player) { $("#achLead").textContent = "請先輸入姓名與員工編號，才能查看自己的稱號。"; el.innerHTML = `<button class="pri" type="button" id="aWho">輸入學員資料</button>`; $("#aWho").onclick = () => askWho(drawAch); return }
+  const k = "er-ach-" + player.id, got = LS.get(k, {});
+  for (const a of unlocked(myRecs())) got[a.id] ||= Date.now();
+  LS.set(k, got);
+  const wear = LS.get("er-wear-" + player.id, "");
+  const n = ACHIEVEMENTS.filter(a => got[a.id]).length;
+  $("#achLead").textContent = `${player.name} 已收集 ${n} / ${ACHIEVEMENTS.length} 個稱號。點已獲得的稱號，可以配戴在名字旁邊。`;
+  el.innerHTML = `<div class="meter big"><i style="width:${n / ACHIEVEMENTS.length * 100}%"></i></div><div class="achs">${ACHIEVEMENTS.map(a => achCard(a, !!got[a.id], got[a.id], wear === a.id)).join("")}</div>
+    <p class="note">稱號紀錄存在這台裝置；換裝置作答會重新累積。</p>`;
+  for (const b of el.querySelectorAll(".ach.on")) b.onclick = () => { LS.set("er-wear-" + player.id, wear === b.dataset.a ? "" : b.dataset.a); drawWho(); drawAch() };
 }
 
 /* ---------- 儲存 ---------- */
@@ -515,7 +622,10 @@ const MAPS = [];
 const ready = (async () => {
   try {
     if (!window.claude?.use) {
-      if (CONFIG.sheetUrl) { const c = await loadSheetCfg(); if (c) { CFG = c; applyCfg() } }
+      if (CONFIG.sheetUrl) {
+        const c = await loadSheetCfg(); if (c) { CFG = c; applyCfg() }
+        fetch(CONFIG.sheetUrl + "?type=imgs&t=" + Date.now()).then(r => r.json()).then(o => { if (o && typeof o === "object") Object.assign(IMGS, o) }).catch(() => { });
+      }
       else { const c = CAN_EDIT && LS.get("er-cfg", null); if (c) { CFG = c; applyCfg() } }
       for (const m of MAPS) m.draw();
       return;
@@ -524,6 +634,7 @@ const ready = (async () => {
     if (user) CAN_EDIT = !!(await user.canEdit?.()) || !!(await user.isOwner?.());
     if (db) {
       DB = db;
+      db.collection("imgs").get().then(sn => { for (const d of sn.docs) IMGS[d.id] = d.data().data }).catch(() => { });
       try { const s = await db.doc("config/map").get(); if (s.exists) { CFG = JSON.parse(JSON.stringify(s.data())); CFG.items ||= {}; CFG.hotspots ||= {}; applyCfg() } } catch { }
       if (user) UID = await user.id();
     }
@@ -615,9 +726,9 @@ addEventListener("claude:export", e => e.detail?.setRows?.("#statBody table:last
 function start(d) {
   drawWho(); drawView(); ready.then(drawView); for (const m of MAPS) m.draw();
   const h = location.hash.slice(1);
-  show(["map", "practice", "challenge", "stats"].includes(h) ? h : d?.view || "map");
+  show(["map", "practice", "challenge", "ach", "stats"].includes(h) ? h : d?.view || "map");
 }
 window.claude?.hot?.snapshot?.(() => ({ view }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["map", "practice", "challenge", "stats"].includes(h) && h !== view) show(h) });
+addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["map", "practice", "challenge", "ach", "stats"].includes(h) && h !== view) show(h) });
 }

@@ -44,11 +44,28 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0 0 6px}
 .crumbs button{min-height:36px;padding:4px 10px}
 .stage{position:relative;margin:0 auto;border-radius:14px;overflow:hidden;background:#000;width:fit-content;max-width:100%}
 .stage img{display:block;max-width:100%;max-height:72vh;width:auto;height:auto}
-.hs{position:absolute;border:2px solid #ffffffcc;border-radius:8px;background:#0e5a5c26;box-shadow:0 0 0 1px #0006;cursor:pointer;transition:background .15s}
+.hs{position:absolute;border:2px dashed #ffffffdd;border-radius:8px;background:#0e5a5c26;box-shadow:0 0 0 1px #0006;cursor:pointer;transition:background .15s}
 .hs:hover,.hs.lit{background:#e0352b40;border-color:#fff}
 .hs.go{border-style:dashed;background:#ffffff1a}
 .hs span{position:absolute;left:4px;top:4px;background:#000c;color:#fff;font-size:13px;line-height:1.3;padding:2px 6px;border-radius:6px;max-width:calc(100% - 8px);pointer-events:none}
-.stage.hide-labels .hs:not(.go) span{display:none}
+.stage.hide-labels .hs span{display:none}
+.stage.editing.hide-labels .hs span{display:block}
+.zoom img.up,img.up{display:block;max-width:100%;max-height:60vh;margin:0 auto;border-radius:10px}
+#eImgPrev img{max-width:180px;max-height:140px;border-radius:8px;display:block}
+.imgrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cw{position:relative;display:grid}
+.cw .choice{padding-bottom:40px}
+.cw .edt{position:absolute;right:8px;bottom:8px;font-size:13px;padding:4px 10px}
+.achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:12px}
+.ach{display:grid;justify-items:center;text-align:center;gap:4px;padding:14px 10px;border-radius:14px;background:#fff;border:1px solid var(--line)}
+.ach svg{width:56px;height:63px}
+.ach:not(.on){opacity:.6;cursor:default}
+.ach.on{border-color:#f2b632;box-shadow:0 2px 0 #f2b63266}
+.ach.worn{outline:3px solid var(--red)}
+.ach small{color:var(--muted,#666);font-size:12.5px}
+.ach .when{color:#0e5a5c}
+.newach{margin-top:14px;padding:12px;border-radius:14px;background:#fff8e1;border:1px solid #f2b632}
+.meter.big{height:16px}
 .side h3{margin:0 0 8px;font-size:17px}
 .loclist{display:flex;flex-direction:column;gap:6px}
 .loclist button{text-align:start;display:flex;justify-content:space-between;gap:8px}
@@ -212,6 +229,7 @@ th{font-size:13px;color:var(--mute)}
     <button role="tab" data-v="map" aria-selected="true">備物區地圖</button>
     <button role="tab" data-v="practice" aria-selected="false">練習模式</button>
     <button role="tab" data-v="challenge" aria-selected="false">挑戰模式</button>
+    <button role="tab" data-v="ach" aria-selected="false">成就</button>
     <button role="tab" data-v="stats" aria-selected="false">成績統計</button>
   </nav>
 </header>
@@ -226,6 +244,12 @@ th{font-size:13px;color:var(--mute)}
 
   <section class="view" id="v-practice"></section>
   <section class="view" id="v-challenge"></section>
+
+  <section class="view" id="v-ach">
+    <h2>成就稱號</h2>
+    <p class="lead" id="achLead"></p>
+    <div id="achBody"></div>
+  </section>
 
   <section class="view" id="v-stats">
     <h2 id="statH">成績統計</h2>
@@ -249,12 +273,24 @@ th{font-size:13px;color:var(--mute)}
     <div class="field e-item e-label"><label for="eDesc">說明</label><input id="eDesc"></div>
     <div class="field e-item"><label for="eCat">分類</label><input id="eCat" list="catList" placeholder="例：縫線、敷料"><datalist id="catList"></datalist></div>
     <div class="field e-item"><label for="eSt">放置規則</label><select id="eSt"><option value="sterile">無菌包裝：可丟入包內</option><option value="pour">液體：可倒入小杯子／彎盆</option><option value="cart">非無菌：放工作車</option></select></div>
+    <div class="field e-item e-label" id="eImgBox"><label for="eImg">圖片</label>
+      <div class="imgrow"><div id="eImgPrev"></div><div style="display:grid;gap:6px"><input type="file" id="eImg" accept="image/*"><button type="button" id="eImgRm">改回照片裁切</button></div></div>
+      <small class="note">照片太模糊時，可上傳近拍照片（會自動縮小）；學員點開時看到這張</small></div>
     <div class="field e-go"><label for="eGo">連到</label><select id="eGo"></select></div>
     <p class="err" id="editErr"></p>
     <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between">
       <div style="display:flex;gap:8px"><button type="button" id="eDel" style="color:var(--bad)">刪除</button><button type="button" id="eRedo">重新框選</button></div>
       <div style="display:flex;gap:8px"><button type="button" data-close>取消</button><button class="pri" type="submit">儲存</button></div>
     </div>
+  </form>
+</div></div>
+
+<div class="modal" id="mText" role="dialog" aria-modal="true" aria-labelledby="textT"><div class="box">
+  <h2 id="textT">編輯文字</h2>
+  <form id="textForm">
+    <div class="field"><label for="tTitle" id="tTitleL">名稱</label><input id="tTitle" required></div>
+    <div class="field"><label for="tDesc" id="tDescL">說明</label><textarea id="tDesc" rows="5" style="width:100%;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line)"></textarea></div>
+    <div style="display:flex;gap:8px;justify-content:space-between"><button type="button" id="tReset">恢復預設</button><div style="display:flex;gap:8px"><button type="button" data-close>取消</button><button class="pri" type="submit">儲存</button></div></div>
   </form>
 </div></div>
 
