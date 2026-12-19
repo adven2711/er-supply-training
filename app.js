@@ -68,7 +68,8 @@ $("#whoForm").addEventListener("submit", e => {
   e.preventDefault();
   const name = $("#pName").value.trim(), id = $("#pId").value.trim();
   if (!name || !id) { $("#whoErr").textContent = "請填寫姓名與員工編號"; return }
-  player = { name, id }; LS.set("er-player", player); drawWho(); closeM("#mWho"); if (view === "stats" && !afterWho) drawStats();
+  player = { name, id }; LS.set("er-player", player); drawWho(); closeM("#mWho");
+  syncMine(true).then(() => { if (view === "stats") drawStats() }); if (view === "stats" && !afterWho) drawStats();
   const f = afterWho; afterWho = null; f && f();
 });
 
@@ -590,7 +591,7 @@ function finish(g) {
   saveRec(rec).then(t => $("#saveSt").textContent = t);
 }
 /* ---------- 成就 ---------- */
-const myRecs = (extra) => { const R = LS.get("er-records", []).filter(r => player && r.staffId === player.id); if (extra) R.push(extra); return R.sort((a, b) => a.ts - b.ts) };
+const myRecs = (extra) => { const R = LS.get("er-records", []).filter(r => player && r.staffId === player.id && r.name === player.name); if (extra) R.push(extra); return R.sort((a, b) => a.ts - b.ts) };
 function unlocked(R) { const out = []; for (const a of ACHIEVEMENTS) { try { if (a.test(R, SCENARIOS)) out.push(a) } catch { } } return out }
 function checkAch(rec) {
   const k = "er-ach-" + player.id, got = LS.get(k, {}), fresh = [];
@@ -603,13 +604,14 @@ function achCard(a, on, ts, worn) {
 }
 function achPanel() {
   const k = "er-ach-" + player.id, got = LS.get(k, {});
-  for (const a of unlocked(myRecs())) got[a.id] ||= Date.now();
+  const mr = myRecs();
+  for (const a of unlocked(mr)) got[a.id] ||= mr[mr.length - 1]?.ts || Date.now();
   LS.set(k, got);
   const wear = LS.get("er-wear-" + player.id, "");
   const n = ACHIEVEMENTS.filter(a => got[a.id]).length;
   return `<div class="panel" style="margin-bottom:16px" id="achP"><div class="bar"><h3 style="margin:0">我的稱號 ${n} / ${ACHIEVEMENTS.length}</h3><small class="note">點已獲得的稱號，可配戴在名字旁邊</small></div>
     <div class="meter big"><i style="width:${n / ACHIEVEMENTS.length * 100}%"></i></div><div class="achs">${ACHIEVEMENTS.map(a => achCard(a, !!got[a.id], got[a.id], wear === a.id)).join("")}</div>
-    <p class="note">稱號紀錄存在這台裝置；換裝置作答會重新累積。</p></div>`;
+    ${EXT && CONFIG.sheetUrl ? "" : `<p class="note">稱號紀錄存在這台裝置；換裝置作答會重新累積。</p>`}</div>`;
 }
 function bindAch() {
   const wear = LS.get("er-wear-" + player.id, "");
@@ -641,8 +643,26 @@ const ready = (async () => {
   } catch { DB = null }
   for (const m of MAPS) m.draw();
 })();
+/* 從試算表抓回本人的紀錄（換裝置也能看到自己的成績與稱號）*/
+let syncP = null;
+function syncMine(force) {
+  if (!(CONFIG.sheetUrl && EXT && player)) return Promise.resolve();
+  if (syncP && !force) return syncP;
+  const who = player;
+  return syncP = fetch(`${CONFIG.sheetUrl}?type=mine&id=${encodeURIComponent(who.id)}&name=${encodeURIComponent(who.name)}&t=${Date.now()}`).then(r => r.json()).then(list => {
+    if (!Array.isArray(list) || player !== who) return;
+    const local = LS.get("er-records", []), k = r => r.staffId + "|" + Math.floor(r.ts / 1000) + "|" + r.scenario;
+    const have = new Set(local.map(k));
+    for (const r of list) {
+      if (!r.ts || have.has(k(r))) continue;
+      if (!r.scenarioId) r.scenarioId = SCENARIOS.find(s => s.title === r.scenario || SCN.find(x => x.id === s.id)?.title === r.scenario)?.id || "";
+      local.push(r); have.add(k(r));
+    }
+    local.sort((x, y) => x.ts - y.ts); LS.set("er-records", local.slice(-600));
+  }).catch(() => { });
+}
 async function saveRec(rec) {
-  const local = LS.get("er-records", []); local.push(rec); LS.set("er-records", local.slice(-300));
+  const local = LS.get("er-records", []); local.push(rec); LS.set("er-records", local.slice(-600));
   const msgs = [];
   if (CONFIG.sheetUrl && EXT) {
     try { await fetch(CONFIG.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(rec) }); msgs.push("已送出到 Google 試算表") } catch { msgs.push("Google 試算表送出失敗") }
@@ -666,16 +686,17 @@ async function drawStats() {
   const lead = $("#statLead"), body = $("#statBody");
   lead.textContent = "載入中…";
   await Promise.race([ready, new Promise(r => setTimeout(r, 6000))]);
+  await Promise.race([syncMine(), new Promise(r => setTimeout(r, 6000))]);
   let recs = null, src = "";
   if (DB) {
     try { const snap = await DB.collection("attempts").get(); recs = snap.docs.flatMap(d => d.data().list || []); src = "全體學員（後台資料）" } catch { recs = null }
   }
-  if (!recs) { recs = LS.get("er-records", []); src = DB ? "僅本裝置紀錄（全體成績只有管理者可檢視）" : CONFIG.sheetUrl && EXT ? "僅本裝置紀錄（全體學員成績請看 Google 試算表）" : "僅本裝置紀錄（未連線後台）" }
+  if (!recs) { recs = LS.get("er-records", []); src = DB ? "僅本裝置紀錄（全體成績只有管理者可檢視）" : CONFIG.sheetUrl && EXT ? "本人紀錄已與 Google 試算表同步（全體學員成績請看試算表）" : "僅本裝置紀錄（未連線後台）" }
   recs = recs.filter(r => r && r.ts).sort((a, b) => b.ts - a.ts);
   const admin = CAN_EDIT && !PREVIEW;
   if (!admin) {
     if (!player) { lead.textContent = "請先輸入姓名與員工編號，才能查看自己的成績。"; body.innerHTML = `<div class="panel"><button class="pri" type="button" id="sWho">輸入學員資料</button></div>`; $("#sWho").onclick = () => askWho(drawStats); return }
-    recs = recs.filter(r => r.staffId === player.id); src = `${player.name}（${player.id}）的個人成績`;
+    recs = recs.filter(r => r.staffId === player.id && r.name === player.name); src = `${player.name}（${player.id}）的個人成績`;
   }
   lead.textContent = `資料來源：${src}・共 ${recs.length} 筆`;
   const ach = admin ? "" : achPanel();
@@ -727,7 +748,7 @@ const mapA = { m: makeMap($("#mapA"), "browse") }, mapB = { m: makeMap($("#mapB"
 MAPS.push(mapA.m, mapB.m);
 addEventListener("claude:export", e => e.detail?.setRows?.("#statBody table:last-of-type", LS.get("er-records", []).map(r => ({ 時間: new Date(r.ts).toLocaleString(), 員編: r.staffId, 姓名: r.name, 情境: r.scenario, 分數: r.score, 完成度: r.completion + "%" }))));
 function start(d) {
-  drawWho(); drawView(); ready.then(drawView); for (const m of MAPS) m.draw();
+  drawWho(); drawView(); ready.then(drawView); for (const m of MAPS) m.draw(); syncMine();
   const h = location.hash.slice(1);
   show(h === "ach" ? "stats" : ["map", "practice", "challenge", "stats"].includes(h) ? h : d?.view || "map");
 }
