@@ -540,8 +540,7 @@ function setup(mode) {
     el.innerHTML = `<h2>挑戰模式</h2><p class="lead">隨機抽出臨床情境，限時 ${Math.round(CONFIG.challengeSeconds / 60)} 分鐘：先選對包布，再到備物區把用物拿回來放好。過程中醫師可能臨時追加用物！</p>
       <div class="panel chal">
         <img class="chalart" src="img/challenge.jpg" alt="限時挑戰：醫師緊急追加用物，護理師快手備物">
-        <ul class="chalrules"><li><b>計時開始後才會看到情境</b>，情境隨機抽出。</li><li>備物區可以勾「顯示名稱」看用物名稱。</li><li>完成率 80% 以上時，<b>剩餘時間可換成加分</b>（每剩 10 秒 +1 分）。</li></ul>
-        <button class="pri big" type="button" id="cGo">開始挑戰</button>
+        <button class="pri big" type="button" id="cGo"><span class="go">▶</span>開始挑戰</button>
       </div>`;
     el.querySelector("#cGo").onclick = () => need(() => { g.sc = SCN[Math.floor(Math.random() * SCN.length)]; play(g) });
   }
