@@ -25,14 +25,17 @@ window.PHOTOS = {
   p7:  { src: "img/p7.jpg",  title: "高櫃 B：管路／布包" },
   p9:  { src: "img/p9.jpg",  title: "左側上櫃 1：病人衣物" },
   p10: { src: "img/p10.jpg", title: "左側上櫃 2：治療盤" },
-  p12: { src: "img/p12.jpg", title: "工作車：打開的傷口縫合包" }
+  p12: { src: "img/p12.jpg", title: "工作車：打開的傷口縫合包" },
+  p13: { src: "img/p13.jpg", title: "外科備物區：中間桌面" },
+  p14: { src: "img/p14.jpg", title: "外科治療車（ER 2）" },
+  p15: { src: "img/p15.jpg", title: "重症備物區" }
 };
 
 /* 備物區域（地圖第一層）。root：該區域的全景照片；尚未提供照片者留空 */
 window.AREAS = [
   { name: "外科備物區", root: "p11" },
-  { name: "外科治療車", root: "" },
-  { name: "重症備物區", root: "" },
+  { name: "外科治療車", root: "p14" },
+  { name: "重症備物區", root: "p15" },
   { name: "R1 床旁櫃子", root: "" }
 ];
 
@@ -62,7 +65,7 @@ window.ITEMS = [
   // 藥品／溶液
   { id: "lido", pour: true, cat: "藥品溶液", name: "Lidocaine 2% 20mL", desc: "局部麻醉劑（Xylocaine）。藥瓶外部非無菌，放工作車，由醫師以無菌空針抽取。", sterile: false, crop: ["p4", 10, 29, 20, 15] },
   { id: "ns500", pour: true, cat: "點滴輸液", name: "N/S 0.9% 500mL（點滴）", desc: "點滴輸液用的生理食鹽水 500mL（軟袋）。傷口沖洗請用瓶裝生理食鹽水。", sterile: false, crop: ["p2", 0, 59, 45, 27] },
-  { id: "nsbot", pour: true, cat: "藥品溶液", name: "生理食鹽水（瓶裝）", desc: "瓶裝生理食鹽水，傷口縫合、換藥時倒入彎盆供沖洗傷口。（照片待補）", sterile: false },
+  { id: "nsbot", pour: true, cat: "藥品溶液", name: "生理食鹽水（瓶裝）", desc: "瓶裝生理食鹽水（Irrigation 500mL），傷口縫合、換藥時倒入彎盆供沖洗傷口。", sterile: false, crop: ["p13", 24.5, 62.5, 5, 16.5] },
   { id: "lr", pour: true, cat: "藥品溶液", name: "Lactated Ringer's 500mL", desc: "乳酸林格氏液，靜脈輸液用，非傷口處置用物。", sterile: false, crop: ["p2", 54, 62, 32, 25] },
   { id: "ns20", pour: true, cat: "藥品溶液", name: "N/S 20mL 小瓶", desc: "生理食鹽水注射液 20mL（盒裝）。", sterile: false, crop: ["p10", 64, 44, 25, 10] },
   { id: "pvi", pour: true, cat: "藥品溶液", name: "優碘（Povidone-iodine）", desc: "皮膚消毒。倒入包內小杯子（杯內先放棉球）。", sterile: false, icon: "bottle" },
@@ -109,7 +112,7 @@ window.HOTSPOTS = {
     { box: [0, 10, 13, 31], label: "左側上櫃 1（病人衣物）", go: "p9" },
     { box: [13, 13, 12, 28], label: "左側上櫃 2（治療盤）", go: "p10" },
     { box: [33, 27, 31, 15], label: "中央上櫃", go: "p1" },
-    { box: [43, 44, 11, 8], label: "縫線／刀片架", go: "p4" },
+    { box: [33, 42, 31, 11], label: "中間桌面", go: "p13" },
     { box: [64, 22, 17, 40], label: "右側高櫃 B", go: "p8" },
     { box: [81, 5, 19, 65], label: "右側高櫃 A", go: "p6" }
   ],
@@ -124,6 +127,29 @@ window.HOTSPOTS = {
   p8: [
     { box: [1, 1, 48, 95], label: "N-G tube、Foley、縫合包、換藥碗", go: "p7" },
     { box: [51, 1, 47, 95], label: "治療巾、洞巾", go: "p7" }
+  ],
+  p13: [
+    { box: [0, 0, 22, 27], label: "各號無菌手套", go: "p3" },
+    { box: [44, 0, 48, 27], label: "Sodium Chloride／Lactated Ringer's", go: "p2" },
+    { box: [34, 46, 25, 26], label: "縫線／刀片架", go: "p4" },
+    { item: "nsbot" },
+    { box: [7, 50, 22, 20], label: "檢查手套（SS／S／M／L）" },
+    { box: [73, 68, 23, 15], label: "採血試管" },
+    { box: [15, 91, 28, 9], label: "下櫃：N/S 20mL、D/W 20mL、流量錶、抽吸量錶（內部照片待提供）" },
+    { box: [43, 91, 26, 9], label: "下櫃：各式 set、雙氧水、肥皂液、薄荷油、甘油／白臘油（內部照片待提供）" }
+  ],
+  p14: [
+    { box: [20, 8, 73, 23], label: "檯面：檢查手套、剪刀、Lidocaine 噴劑、消毒用品" },
+    { box: [18, 50, 68, 12], label: "抽屜 1：紗布、燙傷藥膏、酒精燈（內部照片待提供）" },
+    { box: [20, 61.5, 63, 10], label: "抽屜 2（內部照片待提供）" },
+    { box: [24, 71.5, 14, 14], label: "小棉枝" },
+    { box: [37.7, 71.5, 16, 14], label: "沖洗棉枝" },
+    { box: [54, 71.5, 25, 14], label: "網狀繃帶" }
+  ],
+  p15: [
+    { box: [4, 33, 26, 19.5], label: "重症備物櫃：上層（內部照片待提供）" },
+    { box: [7, 52, 24, 15.5], label: "重症備物櫃：下層（內部照片待提供）" },
+    { box: [66, 55, 34, 45], label: "治療車（內部照片待提供）" }
   ],
   p2: [{ item: "ns500" }, { item: "lr" }],
   p3: [{ item: "gl8" }, { item: "gl6" }, { item: "gl55" }, { item: "gl75" }, { item: "gl7" }, { item: "gl65" }],
@@ -278,4 +304,4 @@ window.SCENARIOS = [
   }
 ];
 
-window.PRESET_CFG = {"items": {"foley": {"cat": "布單管路", "crop": ["p7", 22, 45, 14, 14], "desc": "導尿用。", "name": "單次導尿包", "pour": false, "sterile": false}, "hole": {"cat": "布單管路", "crop": ["p7", 59, 66, 14.6, 19.8], "desc": "中央有洞的無菌布單，鋪於傷口周圍。", "name": "治療巾", "pour": false, "sterile": true}, "ng": {"cat": "布單管路", "crop": ["p7", 36, 47, 14, 13], "desc": "鼻胃管。", "name": "N-G tube 16/18 號", "pour": false, "sterile": false}, "roll": {"cat": "敷料", "crop": ["p5", 2.7, 66.7, 28.5, 26.4], "desc": "包紮固定用，放工作車。", "name": "紗布繃帶／彈繃", "pour": false, "sterile": false}, "umxt7lxgb": {"cat": "其他", "crop": ["p9", 2.1, 65.3, 29.6, 21.1], "desc": "可提供給病人裝換下的衣物", "name": "亞東袋子", "pour": false, "sterile": false}, "umxt7sgdi": {"cat": "其他", "crop": ["p11", 6.1, 42.5, 18.3, 6.3], "desc": "放置病人殘肢", "name": "殘肢放置盒", "pour": false, "sterile": false}, "umxt8drqn": {"cat": "其他", "crop": ["p7", 8, 43, 15, 12], "desc": "", "name": "Foley bag 尿袋", "pour": false, "sterile": true}, "umxt8hczl": {"cat": "其他", "crop": ["p7", 74.7, 66.7, 14.8, 19.3], "desc": "", "name": "洞巾", "pour": false, "sterile": true}, "umxt8knx2": {"cat": "其他", "crop": ["p5", 40.2, 63.2, 9.1, 11.9], "desc": "是一種柔軟、扁平、單腔室的開放式外科引流管，主要用來把傷口或手術部位的血水、組織液或膿液排出來。", "name": "Penrose", "pour": false, "sterile": true}, "umxtt1ak0": {"cat": "其他", "crop": ["p3", 71.4, 57.1, 24, 28.3], "desc": "", "name": "無菌手套6", "pour": false, "sterile": true}}, "hotspots": {"p1": [{"box": [5, 18, 42.2, 66.7], "go": "p3", "label": "各號無菌手套"}, {"box": [47.5, 17.5, 47.2, 67.1], "go": "p2", "label": "點滴"}], "p10": [{"box": [2, 47, 70, 12], "label": "治療盤"}, {"box": [0, 56, 29, 13], "info": "各號的夾鏈袋", "label": "夾鏈袋"}, {"box": [28.2, 70.7, 45.3, 13.4], "info": "感染病人、需更換壓脈帶時使用", "label": "壓脈帶"}], "p11": [{"box": [0, 10, 13, 31], "go": "p9", "label": "左側上櫃 1"}, {"box": [13, 13, 12, 28], "go": "p10", "label": "左側上櫃 2"}, {"box": [33, 27, 31, 15], "go": "p1", "label": "中央上櫃"}, {"box": [43, 44, 11, 8], "go": "p4", "label": "縫線／刀片架"}, {"box": [64, 22, 13.1, 33.8], "go": "p8", "label": "右側高櫃 2"}, {"box": [80.6, 9.4, 19.2, 55.9], "go": "p6", "label": "右側高櫃 1"}, {"item": "umxt7sgdi"}, {"box": [14.7, 50.8, 20.3, 23.5], "info": "", "label": "製冰機"}], "p3": [{"item": "gl8"}, {"item": "gl6"}, {"item": "gl55"}, {"item": "gl75"}, {"item": "gl7"}, {"item": "gl65"}, {"item": "umxtt1ak0"}], "p5": [{"item": "tang"}, {"item": "bd4"}, {"item": "g44"}, {"item": "g33"}, {"item": "ent"}, {"item": "ndl25"}, {"item": "roll"}, {"item": "cball"}, {"item": "cstick"}, {"item": "umxt8knx2"}], "p7": [{"box": [4, 21, 43, 14], "label": "檢體／抽痰收集罐（待確認）"}, {"item": "umxt8drqn"}, {"item": "foley"}, {"item": "ng"}, {"box": [48, 40, 21.5, 21], "info": "已滅菌的泡鑷罐。", "label": "無菌泡鑷罐"}, {"box": [73, 44, 17, 14], "info": "", "label": "無菌棉球罐"}, {"box": [8.1, 65.8, 39.5, 19.7], "info": "", "label": "傷口縫合包"}, {"item": "hole"}, {"box": [49.1, 67.5, 9.1, 17.7], "info": "", "label": "無菌換藥碗"}, {"item": "umxt8hczl"}], "p8": [{"box": [1, 1, 97.2, 96.9], "label": "N-G tube、Foley、縫合包、換藥碗", "go": "p7"}], "p9": [{"box": [8, 42, 40, 10], "info": "", "label": "病人衣服（小兒）"}, {"box": [33, 73, 35, 13], "info": "", "label": "病人衣服（成人）"}, {"box": [63, 73, 32, 12], "info": "手術病人需戴髮帽", "label": "手術帽"}, {"item": "umxt7lxgb"}]}, "text": {}, "updated": 1797653020973};
+window.PRESET_CFG = {"hotspots": {"p1": [{"box": [5, 18, 42.2, 66.7], "go": "p3", "label": "各號無菌手套"}, {"box": [47.5, 17.5, 47.2, 67.1], "go": "p2", "label": "點滴"}], "p10": [{"box": [2, 47, 70, 12], "label": "治療盤"}, {"box": [0, 56, 29, 13], "info": "各號的夾鏈袋", "label": "夾鏈袋"}, {"box": [28.2, 70.7, 45.3, 13.4], "info": "感染病人、需更換壓脈帶時使用", "label": "壓脈帶"}], "p11": [{"box": [0, 10, 13, 31], "go": "p9", "label": "左側上櫃 1"}, {"box": [13, 13, 12, 28], "go": "p10", "label": "左側上櫃 2"}, {"box": [33, 27, 31, 15], "go": "p1", "label": "中央上櫃"}, {"box": [33, 42, 31, 11], "go": "p13", "label": "中間桌面"}, {"box": [64, 22, 13.1, 33.8], "go": "p8", "label": "右側高櫃 2"}, {"box": [80.6, 9.4, 19.2, 55.9], "go": "p6", "label": "右側高櫃 1"}, {"item": "umxt7sgdi"}, {"box": [14.7, 50.8, 20.3, 23.5], "info": "", "label": "製冰機"}], "p9": [{"box": [8, 42, 40, 10], "info": "", "label": "病人衣服（小兒）"}, {"box": [33, 73, 35, 13], "info": "", "label": "病人衣服（成人）"}, {"box": [63, 73, 32, 12], "info": "手術病人需戴髮帽", "label": "手術帽"}, {"item": "umxt7lxgb"}], "p8": [{"box": [1, 1, 97.2, 96.9], "label": "N-G tube、Foley、縫合包、換藥碗", "go": "p7"}], "p7": [{"box": [4, 21, 43, 14], "label": "針筒蒐集盒", "info": "", "img": ""}, {"box": [8, 43, 14.6, 6.8], "label": "Foley bag 尿袋", "info": "", "img": "xmxu93sng"}, {"item": "foley"}, {"item": "ng"}, {"box": [48, 40, 13.1, 21.3], "label": "無菌泡鑷罐", "info": "", "img": ""}, {"box": [73, 44, 17, 14], "label": "無菌棉球罐", "info": "", "img": "xmxu9athm"}, {"box": [15, 72, 18, 13], "label": "縫合包", "info": "", "img": ""}, {"box": [31, 66, 17, 18], "label": "縫合包", "info": "", "img": ""}, {"item": "hole"}, {"item": "umxtwazkl"}, {"item": "umxtwcbcj"}, {"item": "umxtwd4cy"}, {"item": "umxu9tce8"}], "p4": [{"item": "lido"}, {"item": "n6"}, {"item": "n5"}, {"item": "n4"}, {"item": "n3"}, {"item": "n2"}, {"item": "p6"}, {"item": "c4"}, {"item": "c3"}, {"item": "v5"}, {"item": "v3"}, {"item": "d3"}, {"item": "d4"}, {"item": "ps2"}, {"item": "b11"}, {"item": "b15"}, {"item": "b20"}, {"item": "razor"}], "p5": [{"item": "tang"}, {"item": "bd4"}, {"item": "g44"}, {"item": "g33"}, {"item": "ent"}, {"item": "ndl25"}, {"item": "roll"}, {"item": "cball"}, {"item": "cstick"}, {"item": "umxu9jjcf"}, {"item": "umxu9lwp7"}, {"item": "umxu9ndbd"}, {"item": "umxu9pznv"}, {"item": "umxu9qvh8"}, {"item": "umxu9rgej"}], "p6": [{"box": [1, 1, 97, 96.2], "label": "燙紗、各式紗布、燙傷繃帶、棉球", "go": "p5"}]}, "items": {"umxt7lxgb": {"cat": "其他", "crop": ["p9", 2.1, 65.3, 29.6, 21.1], "desc": "可提供給病人裝換下的衣物", "name": "亞東袋子", "pour": false, "sterile": false}, "umxt7sgdi": {"cat": "其他", "crop": ["p11", 6.1, 42.5, 18.3, 6.3], "desc": "放置病人殘肢", "name": "殘肢放置盒", "pour": false, "sterile": false}, "foley": {"crop": ["p7", 5.7, 52.3, 14.5, 8.2], "name": "Foley 導尿管", "desc": "存留導尿用，依照需要尺寸放入", "cat": "布單管路", "sterile": true, "pour": false, "img": "xmxu97jfz"}, "umxtwazkl": {"name": "單次導尿包", "desc": "", "cat": "其他", "sterile": false, "pour": false, "crop": ["p7", 24.1, 46.1, 12.3, 11.1], "img": ""}, "hole": {"crop": ["p7", 59, 66, 14.9, 18.9], "name": "治療巾", "desc": "中央有洞的無菌布單，鋪於傷口周圍。", "cat": "布單管路", "sterile": true, "pour": false, "img": ""}, "umxtwcbcj": {"name": "洞巾", "desc": "", "cat": "其他", "sterile": true, "pour": false, "crop": ["p7", 75.3, 66.5, 14.5, 18.5], "img": ""}, "umxtwd4cy": {"name": "換藥碗", "desc": "", "cat": "其他", "sterile": true, "pour": false, "crop": ["p7", 48.4, 66.8, 10.4, 16.9], "img": ""}, "n6": {"name": "Nylon 6-0", "desc": "NC126，不可吸收單股尼龍線，3/8 圓反三角針 12mm。多用於臉部、眼瞼等需要美觀的部位。", "cat": "縫線", "sterile": true, "pour": false, "crop": ["p4", 30, 29, 10, 15], "img": "xmxu8t17b"}, "n5": {"name": "Nylon 5-0", "desc": "NC125，不可吸收尼龍線，12mm 針。臉部、手部細緻傷口。", "cat": "縫線", "sterile": true, "pour": false, "crop": ["p4", 40, 29, 10, 15], "img": "xmxu8u7hl"}, "tang": {"name": "燙紗", "desc": "高溫滅菌紗布包（大）。大面積傷口覆蓋。", "cat": "敷料", "sterile": true, "pour": false, "crop": ["p5", 5, 13, 44, 17], "img": "xmxu9dxqb"}, "roll": {"name": "八字肩帶(大)", "desc": "主要用來固定沒有明顯移位的鎖骨骨折，透過將雙肩往後外展、減少骨折處重疊與疼痛，協助保守治療癒合", "cat": "敷料", "sterile": false, "pour": false, "crop": ["p5", 9, 67, 22, 13], "img": ""}, "umxu9jjcf": {"name": "彈性繃帶", "desc": "", "cat": "其他", "sterile": true, "pour": false, "crop": ["p5", 7.5, 79.5, 22.1, 11.5], "img": ""}, "umxu9lwp7": {"name": "八字肩帶(小)", "desc": "主要用來固定沒有明顯移位的鎖骨骨折，透過將雙肩往後外展、減少骨折處重疊與疼痛，協助保守治療癒合", "cat": "其他", "sterile": true, "pour": false, "crop": ["p5", 32, 65.7, 9.3, 8.9], "img": ""}, "umxu9ndbd": {"name": "Penrose", "desc": "主要用來把傷口或體腔內的血水、組織液或膿液排出來，減少死腔與感染風險", "cat": "其他", "sterile": true, "pour": false, "crop": ["p5", 42.2, 62.3, 7, 12.2], "img": "xmxu9n9sn"}, "cstick": {"crop": ["p5", 49, 63, 27.3, 15.4]}, "umxu9pznv": {"name": "頸圈", "desc": "", "cat": "其他", "sterile": false, "pour": false, "crop": ["p5", 49.9, 78.9, 23.8, 10.6], "img": ""}, "umxu9qvh8": {"name": "燙紗", "desc": "", "cat": "其他", "sterile": true, "pour": false, "crop": ["p5", 33.4, 46.9, 12.3, 11.5], "img": ""}, "umxu9rgej": {"name": "2 x 2紗布", "desc": "", "cat": "其他", "sterile": true, "pour": false, "crop": ["p5", 74.4, 49.1, 6, 7], "img": ""}, "umxu9tce8": {"name": "IV set (直插式)", "desc": "本單位用於膀胱沖洗", "cat": "點滴輸液", "sterile": true, "pour": false, "crop": ["p7", 61.8, 40.6, 10.6, 19.6], "img": ""}}, "updated": 1797786555612, "text": {}, "packs": [], "scn": {"leg-lac": {"pack": "suture", "bag": "suture", "title": "小腿撕裂傷縫合", "story": "24 歲女性，機車車禍後左小腿前側一處 2 公分撕裂傷，傷口乾淨、無骨折。醫師要在床邊縫合。醫囑縫線：Nylon 4-0。", "order": "Nylon 4-0", "required": [{"id": "n4", "dest": "sterile", "pts": 10}, {"id": "syr5", "dest": "sterile", "pts": 10, "alts": [{"id": "syr10", "note": "傷口縫合包流程使用 5cc 空針", "pts": 10}]}, {"id": "ndl26", "dest": "sterile", "pts": 10, "alts": [{"id": "ndl25", "note": "流程使用 26 號針頭", "pts": 10}]}, {"id": "g33", "dest": "sterile", "pts": 10, "alts": [{"id": "g44", "note": "視傷口大小放入", "pts": 10}, {"id": "umxu9rgej", "note": "視傷口大小放入", "pts": 10}]}, {"id": "cball", "dest": "cup", "pts": 10}, {"id": "pvi", "dest": "cup", "pts": 10}, {"id": "nsbot", "dest": "basin", "pts": 10, "alts": [{"id": "ns20", "note": "沖洗用量建議用瓶裝生理食鹽水", "pts": 10}]}], "avoid": {"lr": "Lactated Ringer's 為靜脈輸液，不用於傷口沖洗", "ns500": "點滴用的 N/S 500mL 是靜脈輸液，傷口沖洗請用瓶裝生理食鹽水", "b20": "單純縫合不需刀片", "ct28": "與本處置無關", "foley": "與本處置無關", "ng": "與本處置無關", "penrose": "與本處置無關", "goldnh": "金把只在縫 5-0、6-0 或小傷口時才給，4-0 不需要"}, "neutral": [], "extra": {"at": 0.4, "atSec": 72, "atCount": 5, "say": "醫師：旁邊還有一個小傷口，再給我一條 Nylon 3-0。", "items": [{"id": "n3", "dest": "sterile", "pts": 10}]}, "id": "leg-lac"}}, "bags": [], "bagOver": {}};
