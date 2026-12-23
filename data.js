@@ -28,7 +28,15 @@ window.PHOTOS = {
   p12: { src: "img/p12.jpg", title: "工作車：打開的傷口縫合包" },
   p13: { src: "img/p13.jpg", title: "外科備物區：中間桌面" },
   p14: { src: "img/p14.jpg", title: "外科治療車（ER 2）" },
-  p15: { src: "img/p15.jpg", title: "重症備物區" }
+  p15: { src: "img/p15.jpg", title: "重症備物區" },
+  /* 包布：b＝未打開（選包時看到），o＝打開後 */
+  b1: { src: "img/b1.jpg", title: "小縫合包（未打開）" },
+  b2: { src: "img/b2.jpg", title: "切開縫合包（未打開）" },
+  b3: { src: "img/b3.jpg", title: "氣管切開包（未打開）" },
+  b4: { src: "img/b4.jpg", title: "腰椎穿刺包（未打開）" },
+  b5: { src: "img/b5.jpg", title: "CVP 包（未打開）" },
+  o1: { src: "img/o1.jpg", title: "切開縫合包（打開）" },
+  o2: { src: "img/o2.jpg", title: "CVP 包（打開）" }
 };
 
 /* 備物區域（地圖第一層）。root：該區域的全景照片；尚未提供照片者留空 */
@@ -197,9 +205,16 @@ const SUTURE_ZONES = [
   { id: "basin", name: "彎盆", box: [34, 41, 30, 33] }
 ];
 window.PACKS = [
-  { id: "suture", project: "傷口縫合", projectDesc: "撕裂傷、切割傷等床邊傷口縫合的備物", name: "傷口縫合包（小縫合包）", photo: "p12", zones: SUTURE_ZONES, contents: "持針器、止血鉗、剪刀、有齒／無齒鑷、小杯子 ×2、彎盆、洞巾" },
-  { id: "incision", project: "切開引流", projectDesc: "膿瘍切開引流（I&D）的備物", name: "切開縫合包", photo: "p12", zones: SUTURE_ZONES, pending: true, contents: "內部照片待提供（暫以縫合包照片示意）" },
+  { id: "suture", project: "傷口縫合", projectDesc: "撕裂傷、切割傷等床邊傷口縫合的備物", name: "小縫合包", cover: "b1", photo: "p12", zones: SUTURE_ZONES, contents: "淺彎盆 1、持針器 1、彎止血鉗 2、短有齒鑷 1、短無齒鑷 1、線剪 1、小藥杯 2、器械盤 1" },
+  { id: "incision", project: "切開引流", projectDesc: "膿瘍切開引流（I&D）的備物", name: "切開縫合包", cover: "b2", photo: "o1", zones: [{ id: "cup", name: "小杯子", box: [62.7, 32.6, 9.5, 14] }, { id: "basin", name: "彎盆", box: [29, 12, 27, 71] }], contents: "中彎盆 1、持針器 1、彎止血鉗 4、直止血鉗 2、Kelly 2、布單鉗 2、線剪 1、組織剪 1、短有齒鑷 1、短無齒鑷 1、NO.3 刀柄 1、小藥杯 2、棉球 4、洞巾 1、器械盤 1、附件：No.15 刀片 1" },
   { id: "chest", project: "胸管置放", projectDesc: "氣胸、血胸床邊置放胸管的備物", name: "胸管置放包", photo: "p12", zones: SUTURE_ZONES, pending: true, contents: "內部照片待提供（暫以縫合包照片示意）" }
+];
+
+/* 只當包布選項（不是練習項目）的包布；沒有打開照片的暫用小縫合包照片示意 */
+window.BAGS_EXTRA = [
+  { id: "trach", name: "氣管切開包", cover: "b3", photo: "p12", zones: SUTURE_ZONES, pending: true, contents: "中彎盆 1、牽引拉勾 大小各 2、持針器 1、彎止血鉗 6、直止血鉗 2、Kelly 2、布單鉗 2、線剪 1、組織剪 1、器械盤 1、短有齒鑷 1、短無齒鑷 1、NO.3 刀柄 1、二爪拉勾 2、10 號 suction tip（附通條）1、抽吸管 1、小藥杯 2、棉球 4、洞巾 1、附件：No.15 刀片 1" },
+  { id: "lp", name: "腰椎穿刺包", cover: "b4", photo: "p12", zones: SUTURE_ZONES, pending: true, contents: "中彎盆 1、短無齒鑷 1、測壓玻管 3、小藥杯 2、棉球 4、洞巾 1、器械盤 1" },
+  { id: "cvp", name: "CVP 包", cover: "b5", photo: "o2", zones: [{ id: "cup", name: "小杯子", box: [12.5, 43.5, 10, 17] }, { id: "basin", name: "彎盆", box: [25, 27, 19.5, 48] }], contents: "淺彎盆 1、持針器 1、彎止血鉗 2、短有齒鑷 1、短無齒鑷 1、線剪 1、小藥杯 2、OR 洞巾 1、衣服 1、器械盤 1" }
 ];
 
 /* 放置位置：sterile 包內／cup 小杯子／basin 彎盆／cart 工作車 */

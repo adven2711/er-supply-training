@@ -24,7 +24,7 @@ function applyCfg() {
   /* 包布種類：內建（來自 PACKS）＋管理者新增；舊版自訂項目沒有指定包布時，項目本身就是一個包布 */
   CFG.bags ||= []; CFG.bagOver ||= {};
   const legacy = CFG.packs.filter(p => !p.bag).map(p => ({ id: p.id, name: p.name || p.project + "包", contents: p.contents || "" }));
-  BAGS = [...PACKS.map(p => ({ id: p.id, name: p.name, contents: p.contents, photo: p.photo, zones: p.zones, pending: p.pending })), ...legacy, ...CFG.bags.map(b => ({ ...b, custom: true }))]
+  BAGS = [...PACKS.map(p => ({ id: p.id, name: p.name, contents: p.contents, cover: p.cover, photo: p.photo, zones: p.zones, pending: p.pending })), ...(window.BAGS_EXTRA || []), ...legacy, ...CFG.bags.map(b => ({ ...b, custom: true }))]
     .map(b => ({ photo: PACKS[0].photo, zones: PACKS[0].zones, ...b, ...(CFG.bagOver[b.id] || {}) })).filter(b => !b.deleted);
   BAG = Object.fromEntries(BAGS.map(b => [b.id, b]));
   const base = SCENARIOS.map(s => { const o = CFG.text["sc:" + s.id] || {}; return { ...s, title: o.title || s.title, story: o.desc || s.story, ...(CFG.scn[s.id] || {}) } });
@@ -35,6 +35,8 @@ let SCN = [], IMGS = {};
 const projOf = p => { const o = CFG.text?.["pack:" + p.id] || {}; return { name: o.title || p.project || p.name, desc: o.desc || p.projectDesc || p.contents } };
 const bagOf = s => s.bag || PACK[s.pack]?.bag || s.pack;
 const bagSrc = b => (b.img && IMGS[b.img]) || PHOTOS[b.photo]?.src || "";
+/* 選包時看到的未打開包布照片；沒有時用打開後的照片 */
+const coverSrc = b => (b.coverImg && IMGS[b.coverImg]) || PHOTOS[b.cover]?.src || bagSrc(b);
 const imgOf = o => (o?.img && IMGS[o.img]) || "";
 applyCfg();
 const onMap = () => { const s = new Set(); for (const a of Object.values(HOT)) for (const h of a) if (h.item) s.add(h.item); return s };
@@ -262,7 +264,7 @@ function openProj(id, after) {
 
 /* ---------- 包布種類編輯（名稱、內容、照片、小杯子／彎盆位置）---------- */
 function openBag(id, after) {
-  const b = id ? BAG[id] : null, B = { img: b?.img || "", newImg: null, photo: b?.photo || PACKS[0].photo, zones: JSON.parse(JSON.stringify(b?.zones || PACKS[0].zones)), mode: "" };
+  const b = id ? BAG[id] : null, B = { img: b?.img || "", newImg: null, coverImg: b?.coverImg || "", newCover: null, cover: b?.cover || "", photo: b?.photo || PACKS[0].photo, zones: JSON.parse(JSON.stringify(b?.zones || PACKS[0].zones)), mode: "" };
   $("#bagT").textContent = b ? "編輯包布" : "新增包布";
   $("#bName").value = b?.name || ""; $("#bCont").value = b?.contents || ""; $("#bagErr").textContent = "";
   $("#bImgRow").hidden = !(DB || (EXT && CONFIG.sheetUrl));
@@ -275,7 +277,10 @@ function openBag(id, after) {
     for (const x of document.querySelectorAll("#mBag [data-zone]")) x.setAttribute("aria-pressed", x.dataset.zone === B.mode);
     stage.classList.toggle("drawing", !!B.mode);
   };
-  $("#bImg").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { B.newImg = await shrink(f); draw() } catch { toast("無法讀取這張圖片", 4000) } };
+  const drawCover = () => { const s = B.newCover || (B.coverImg && IMGS[B.coverImg]) || PHOTOS[B.cover]?.src; $("#bCovPrev").innerHTML = s ? `<img src="${s}" alt="未打開的包布照片">` : `<span class="note">尚未上傳（選包時會改用打開後的照片）</span>` };
+  drawCover();
+  $("#bCov").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { B.newCover = await shrink(f, 1200); drawCover() } catch { toast("無法讀取這張圖片", 4000) } };
+  $("#bImg").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { B.newImg = await shrink(f, 1400); draw() } catch { toast("無法讀取這張圖片", 4000) } };
   for (const x of document.querySelectorAll("#mBag [data-zone]")) x.onclick = () => { B.mode = B.mode === x.dataset.zone ? "" : x.dataset.zone; draw() };
   $("#bNoZ").onclick = () => { B.zones = []; draw() };
   let st = null;
@@ -296,7 +301,13 @@ function openBag(id, after) {
       if (!(await saveImg(iid, B.newImg))) { $("#bagErr").textContent = "照片上傳失敗（管理密碼錯誤或網路問題）"; return }
       IMGS[iid] = B.newImg; img = iid; $("#bagErr").textContent = "";
     }
-    const v = { name, contents: $("#bCont").value.trim(), img, zones: B.zones.filter(z => z.box[2] > 1 && z.box[3] > 1), pending: false };
+    let coverImg = B.coverImg;
+    if (B.newCover) {
+      const cid = "x" + Date.now().toString(36) + "c"; $("#bagErr").textContent = "上傳照片中…";
+      if (!(await saveImg(cid, B.newCover))) { $("#bagErr").textContent = "照片上傳失敗（管理密碼錯誤或網路問題）"; return }
+      IMGS[cid] = B.newCover; coverImg = cid; $("#bagErr").textContent = "";
+    }
+    const v = { name, contents: $("#bCont").value.trim(), img, coverImg, zones: B.zones.filter(z => z.box[2] > 1 && z.box[3] > 1), pending: !!(b?.pending && !img) };
     if (!b) CFG.bags.push({ id: "g" + Date.now().toString(36), ...v });
     else if (b.custom) Object.assign(CFG.bags.find(x => x.id === id), v);
     else CFG.bagOver[id] = { ...(CFG.bagOver[id] || {}), ...v };
@@ -578,7 +589,7 @@ function play(g) {
   g.bag = null;
   const M = g.mode, el = $("#v-" + M);
   const admin = CAN_EDIT && !PREVIEW, right = bagOf(g.sc); g.bagTries = [];
-  const packPick = `<div class="panel" id="packPick" style="margin-bottom:14px"><h3 style="margin:0 0 8px">第一步：醫師要做這個處置，該打開哪一種包布？</h3><div class="choices bags">${BAGS.map(b => `<div class="cw"><button type="button" class="choice bagc" data-k="${b.id}">${bagSrc(b) ? `<span class="bimg" style="background-image:url(${bagSrc(b)})"></span>` : ""}<b>${esc(b.name)}</b><small>${esc(b.contents || "")}</small></button>${admin ? `<div class="bagadm">${b.id === right ? `<span class="rightTag">✓ 正確包布</span>` : `<button type="button" class="setR" data-b="${b.id}">設為正確</button>`}<button type="button" class="edt2" data-b="${b.id}">編輯包布</button></div>` : ""}</div>`).join("")}${admin ? `<button type="button" class="choice addc" id="addBag"><b>＋ 新增包布</b><small>例如：腰椎穿刺包</small></button>` : ""}</div>${admin ? `<p class="note">管理者：按「設為正確」指定這個情境的正確包布。學員選錯時會被提醒並重新選擇。</p>` : ""}<p class="bagmsg" id="bagMsg-${M}" role="alert"></p></div>`;
+  const packPick = `<div class="panel" id="packPick" style="margin-bottom:14px"><h3 style="margin:0 0 8px">第一步：醫師要做這個處置，該打開哪一種包布？</h3><div class="choices bags">${BAGS.map(b => `<div class="cw"><button type="button" class="choice bagc" data-k="${b.id}">${coverSrc(b) ? `<span class="bimg" style="background-image:url(${coverSrc(b)})"></span>` : ""}<b>${esc(b.name)}</b><small>${esc(b.contents || "")}</small></button>${admin ? `<div class="bagadm">${b.id === right ? `<span class="rightTag">✓ 正確包布</span>` : `<button type="button" class="setR" data-b="${b.id}">設為正確</button>`}<button type="button" class="edt2" data-b="${b.id}">編輯包布</button></div>` : ""}</div>`).join("")}${admin ? `<button type="button" class="choice addc" id="addBag"><b>＋ 新增包布</b><small>例如：腰椎穿刺包</small></button>` : ""}</div>${admin ? `<p class="note">管理者：按「設為正確」指定這個情境的正確包布。學員選錯時會被提醒並重新選擇。</p>` : ""}<p class="bagmsg" id="bagMsg-${M}" role="alert"></p></div>`;
   el.innerHTML = `
     <div class="bar"><div><h2 style="margin:0">${esc(g.sc.title)}</h2><span class="note">${M === "practice" ? "練習模式" : "挑戰模式"}・${esc(player.name)}</span></div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="timer tm-${M}">0:00</span>
