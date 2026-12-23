@@ -109,6 +109,10 @@ window.ITEMS = [
   { id: "kelly", cat: "布單管路", name: "彎型止血鉗 Kelly", desc: "胸管置放時鈍性分離肋間組織。", sterile: true, icon: "clamp" },
   { id: "ct28", cat: "布單管路", name: "胸管 28Fr", desc: "成人氣胸／血胸引流。", sterile: true, icon: "tube" },
   { id: "cbot", cat: "布單管路", name: "胸瓶（引流瓶）", desc: "連接胸管的密閉引流系統，放工作車／床旁。", sterile: false, icon: "bottle" },
+  { id: "trachtube", cat: "布單管路", name: "氣切管（依醫囑尺寸）", desc: "氣管切開後放入氣管的管路，附氣囊與內管。無菌包裝，撕開丟入包內。（照片待補）", sterile: true, icon: "tube" },
+  { id: "trachtie", cat: "布單管路", name: "氣切固定帶", desc: "固定氣切管於頸部。非無菌包裝，放工作車。（照片待補）", sterile: false, icon: "pack" },
+  { id: "spinal", cat: "注射", name: "腰椎穿刺針（Spinal needle）", desc: "腰椎穿刺用的長針，附針芯。無菌包裝，撕開丟入包內。（照片待補）", sterile: true, icon: "needle" },
+  { id: "csftube", cat: "布單管路", name: "無菌檢體試管", desc: "收集腦脊髓液送檢（常規、生化、培養）。無菌包裝，丟入包內。（照片待補）", sterile: true, icon: "tube" },
   { id: "foley", cat: "布單管路", name: "Foley 導尿管", desc: "導尿用。", sterile: true, crop: ["p7", 22, 45, 14, 14] },
   { id: "ng", cat: "布單管路", name: "N-G tube 16/18 號", desc: "鼻胃管。", sterile: true, crop: ["p7", 36, 47, 14, 13] }
 ];
@@ -207,7 +211,9 @@ const SUTURE_ZONES = [
 window.PACKS = [
   { id: "suture", project: "傷口縫合", projectDesc: "撕裂傷、切割傷等床邊傷口縫合的備物", name: "小縫合包", cover: "b1", photo: "p12", zones: SUTURE_ZONES, contents: "淺彎盆 1、持針器 1、彎止血鉗 2、短有齒鑷 1、短無齒鑷 1、線剪 1、小藥杯 2、器械盤 1" },
   { id: "incision", project: "切開引流", projectDesc: "膿瘍切開引流（I&D）的備物", name: "切開縫合包", cover: "b2", photo: "o1", zones: [{ id: "cup", name: "小杯子", box: [62.7, 32.6, 9.5, 14] }, { id: "basin", name: "彎盆", box: [29, 12, 27, 71] }], contents: "中彎盆 1、持針器 1、彎止血鉗 4、直止血鉗 2、Kelly 2、布單鉗 2、線剪 1、組織剪 1、短有齒鑷 1、短無齒鑷 1、NO.3 刀柄 1、小藥杯 2、棉球 4、洞巾 1、器械盤 1、附件：No.15 刀片 1" },
-  { id: "chest", project: "胸管置放", projectDesc: "氣胸、血胸床邊置放胸管的備物", name: "胸管置放包", photo: "p12", zones: SUTURE_ZONES, pending: true, contents: "內部照片待提供（暫以縫合包照片示意）" }
+  { id: "chest", project: "胸管置放", projectDesc: "氣胸、血胸床邊置放胸管的備物", name: "切開縫合包", bag: "incision", photo: "p12", zones: SUTURE_ZONES, pending: true, contents: "內部照片待提供（暫以縫合包照片示意）" },
+  { id: "tracheo", project: "氣切管放置", projectDesc: "床邊氣管切開、放置氣切管的備物", name: "氣管切開包", bag: "trach", photo: "p12", zones: SUTURE_ZONES, contents: "" },
+  { id: "lumbar", project: "腰椎穿刺", projectDesc: "腰椎穿刺抽取腦脊髓液、測量腦壓的備物", name: "腰椎穿刺包", bag: "lp", photo: "p12", zones: SUTURE_ZONES, contents: "" }
 ];
 
 /* 只當包布選項（不是練習項目）的包布；沒有打開照片的暫用小縫合包照片示意 */
@@ -304,7 +310,6 @@ window.SCENARIOS = [
     required: [
       { id: "ct28", dest: "sterile", pts: 15 },
       { id: "b11", dest: "sterile", pts: 10, alts: [{ id: "b15", pts: 6, note: "胸管皮膚切口較常用 No.11" }] },
-      { id: "kelly", dest: "sterile", pts: 10 },
       { id: "n2", dest: "sterile", pts: 10, alts: [{ id: "ps2", pts: 3, note: "固定胸管需不可吸收線" }, { id: "n3", pts: 5, note: "固定胸管以 2-0 較牢靠" }] },
       { id: "vas", dest: "sterile", pts: 10 },
       { id: "syr10", dest: "sterile", pts: 5 },
@@ -313,9 +318,43 @@ window.SCENARIOS = [
       { id: "lido", dest: "cart", pts: 10 },
       { id: "cbot", dest: "cart", pts: 15 }
     ],
-    avoid: { n6: "太細，無法固定胸管", p6: "可吸收羊腸線，無法固定胸管", foley: "與本處置無關", ng: "與本處置無關", lr: "本處置不需要" },
+    avoid: { kelly: "切開縫合包內已有 Kelly 2 支", n6: "太細，無法固定胸管", p6: "可吸收羊腸線，無法固定胸管", foley: "與本處置無關", ng: "與本處置無關", lr: "本處置不需要" },
     neutral: [...GLOVES],
     extra: { at: 0.35, say: "醫師：病人比較壯，再幫我拿一瓶 Lidocaine。", items: [{ id: "lido", dest: "cart", pts: 5, extraCount: true }] }
+  },
+  {
+    id: "tracheo-1", pack: "tracheo", title: "床邊氣管切開放置氣切管（範例待確認）",
+    story: "68 歲男性，長期插管、預計長期使用呼吸器。醫師要在床邊執行氣管切開並放置氣切管。醫囑：氣切管 8 號、Nylon 2-0 固定。",
+    required: [
+      { id: "trachtube", dest: "sterile", pts: 15 },
+      { id: "syr10", dest: "sterile", pts: 10 },
+      { id: "ndl25", dest: "sterile", pts: 5, alts: [{ id: "ndl26", pts: 5, note: "局部麻醉用細針頭皆可" }] },
+      { id: "n2", dest: "sterile", pts: 10, alts: [{ id: "n3", pts: 5, note: "固定氣切管以 2-0 較牢靠" }] },
+      { id: "g44", dest: "sterile", pts: 5, alts: [{ id: "g33", pts: 5, note: "氣切傷口較常用 4×4 紗布" }] },
+      { id: "pvi", dest: "cup", pts: 10 },
+      { id: "nsbot", dest: "basin", pts: 5 },
+      { id: "lido", dest: "cart", pts: 10 },
+      { id: "trachtie", dest: "cart", pts: 10 }
+    ],
+    avoid: { cball: "氣管切開包內已有棉球 4 顆", b15: "氣管切開包已附 No.15 刀片", ns500: "點滴用的 N/S 500mL 是靜脈輸液", lr: "本處置不需要", foley: "與本處置無關", ng: "與本處置無關", ct28: "與本處置無關" },
+    neutral: [...GLOVES],
+    extra: { at: 0.4, say: "醫師：再給我一支小一號的氣切管備用。", items: [{ id: "trachtube", dest: "sterile", pts: 5, extraCount: true }] }
+  },
+  {
+    id: "lumbar-1", pack: "lumbar", title: "腰椎穿刺（範例待確認）",
+    story: "45 歲女性，發燒、劇烈頭痛、頸部僵硬，懷疑腦膜炎。醫師要在床邊做腰椎穿刺，抽取腦脊髓液送檢並測量腦壓。",
+    required: [
+      { id: "spinal", dest: "sterile", pts: 15 },
+      { id: "csftube", dest: "sterile", pts: 10 },
+      { id: "syr5", dest: "sterile", pts: 10, alts: [{ id: "syr10", pts: 5, note: "局部麻醉 5cc 空針即足夠" }] },
+      { id: "ndl26", dest: "sterile", pts: 5, alts: [{ id: "ndl25", pts: 5, note: "局部麻醉用細針頭皆可" }] },
+      { id: "g33", dest: "sterile", pts: 5 },
+      { id: "pvi", dest: "cup", pts: 10 },
+      { id: "lido", dest: "cart", pts: 10 }
+    ],
+    avoid: { cball: "腰椎穿刺包內已有棉球 4 顆", n4: "腰椎穿刺不需要縫線", b11: "腰椎穿刺不需要刀片", nsbot: "腰椎穿刺不需要沖洗", ct28: "與本處置無關", foley: "與本處置無關", ng: "與本處置無關" },
+    neutral: [...GLOVES],
+    extra: { at: 0.4, say: "醫師：要多送一管培養，再給我一支無菌試管。", items: [{ id: "csftube", dest: "sterile", pts: 5, extraCount: true }] }
   }
 ];
 

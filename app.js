@@ -24,7 +24,7 @@ function applyCfg() {
   /* 包布種類：內建（來自 PACKS）＋管理者新增；舊版自訂項目沒有指定包布時，項目本身就是一個包布 */
   CFG.bags ||= []; CFG.bagOver ||= {};
   const legacy = CFG.packs.filter(p => !p.bag).map(p => ({ id: p.id, name: p.name || p.project + "包", contents: p.contents || "" }));
-  BAGS = [...PACKS.map(p => ({ id: p.id, name: p.name, contents: p.contents, cover: p.cover, photo: p.photo, zones: p.zones, pending: p.pending })), ...(window.BAGS_EXTRA || []), ...legacy, ...CFG.bags.map(b => ({ ...b, custom: true }))]
+  BAGS = [...PACKS.filter(p => !p.bag || p.bag === p.id).map(p => ({ id: p.id, name: p.name, contents: p.contents, cover: p.cover, photo: p.photo, zones: p.zones, pending: p.pending })), ...(window.BAGS_EXTRA || []), ...legacy, ...CFG.bags.map(b => ({ ...b, custom: true }))]
     .map(b => ({ photo: PACKS[0].photo, zones: PACKS[0].zones, ...b, ...(CFG.bagOver[b.id] || {}) })).filter(b => !b.deleted);
   BAG = Object.fromEntries(BAGS.map(b => [b.id, b]));
   const base = SCENARIOS.map(s => { const o = CFG.text["sc:" + s.id] || {}; return { ...s, title: o.title || s.title, story: o.desc || s.story, ...(CFG.scn[s.id] || {}) } });
@@ -146,6 +146,14 @@ function makeMap(root, mode) {
       cr0.innerHTML = `<b>選擇區域</b>`; q(".tools").hidden = true;
       ar.innerHTML = AREAS.map((a, i) => `<button type="button" class="area" data-i="${i}" ${a.root ? "" : "disabled"}>${a.root ? `<span class="cover" style="background-image:url(${PHOTOS[a.root].src})"></span>` : `<span class="cover none">照片待提供</span>`}<b>${esc(a.name)}</b></button>`).join("");
       for (const b of ar.querySelectorAll(".area")) b.onclick = () => { m.stack.push(AREAS[+b.dataset.i].root); m.draw() };
+      /* 照片還沒框選的用物：暫時列在這裡，學員才拿得到 */
+      const om = onMap(), np = ITEMS.filter(i => !om.has(i.id)).sort((x, y) => (x.cat || "").localeCompare(y.cat || ""));
+      if (np.length) {
+        const w = document.createElement("div"); w.className = "unframed";
+        w.innerHTML = `<b>照片待補的用物</b><small class="note">這些用物還沒有在照片中框出位置，先從這裡${mode === "pick" ? "拿取" : "查看"}。</small><div>` + np.map(i => `<button type="button" data-u="${esc(i.id)}">${esc(i.name)}</button>`).join("") + `</div>`;
+        ar.append(w);
+        for (const b of w.querySelectorAll("[data-u]")) b.onclick = () => showInfo(ITEM[b.dataset.u], mode === "pick" ? take : null);
+      }
       return;
     }
     if (img.getAttribute("src") !== PHOTOS[p].src) { img.src = PHOTOS[p].src; img.alt = PHOTOS[p].title }
