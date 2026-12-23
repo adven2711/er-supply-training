@@ -15,6 +15,9 @@ function applyCfg() {
   for (const [id, v] of Object.entries(CFG.items)) if (!ITEM[id]) ITEM[id] = { id, ...v };
   ITEMS = Object.values(ITEM);
   HOT = { ...window.HOTSPOTS, ...CFG.hotspots };
+  /* 管理者上傳的照片（框選「連到另一張照片」時新增）：圖片存在 IMGS，載入後才有 src */
+  CFG.photos ||= {};
+  for (const [id, v] of Object.entries(CFG.photos)) PHOTOS[id] = { title: v.title, img: v.img, custom: true, get src() { return IMGS[this.img] || "" } };
   CFG.text ||= {}; CFG.packs ||= []; CFG.scn ||= {};
   PK = [...PACKS, ...CFG.packs.map(p => ({ photo: PACKS[0].photo, zones: PACKS[0].zones, ...p, custom: true }))];
   PACK = Object.fromEntries(PK.map(p => [p.id, p]));
@@ -114,7 +117,8 @@ for (const b of document.querySelectorAll("nav button")) b.onclick = () => show(
 
 /* ---------- 地圖元件（瀏覽／拿取）---------- */
 let PREVIEW = false;
-const MAPLIST = ["p11", "p1", "p3", "p2", "p4", "p6", "p5", "p8", "p7", "p9", "p10", "p12"];
+const MAPLIST = ["p11", "p13", "p1", "p3", "p2", "p4", "p6", "p5", "p8", "p7", "p9", "p10", "p14", "p15", "p12"];
+const mapList = () => [...MAPLIST, ...Object.keys(CFG.photos || {})];
 const r1 = v => Math.round(v * 10) / 10;
 function makeMap(root, mode) {
   root.innerHTML = `<div class="panel">
@@ -159,7 +163,7 @@ function makeMap(root, mode) {
       el.dataset.idx = idx; el.dataset.box = box.join(",");
       el.onclick = () => {
         if (m.edit) return;
-        if (h.go) { m.stack.push(h.go); m.draw() }
+        if (h.go) { if (PHOTOS[h.go]) { m.stack.push(h.go); m.draw() } else toast("這張照片找不到，請管理者重新設定", 3000) }
         else if (it) showInfo(it, mode === "pick" ? take : null);
         else showInfo({ name: label, desc: h.info || "", crop: [p, ...box], img: h.img });
       };
@@ -395,7 +399,8 @@ function openEdit(m, p, idx, box, keep) {
   $("#editZoom").innerHTML = bigPic([p, ...box]);
   const f = keep || { type: h ? (h.item ? "item" : h.go ? "go" : "label") : "item", name: it?.name || h?.label || "", desc: it?.desc || h?.info || "", cat: it?.cat || "", st: it ? (it.pour ? "pour" : it.sterile ? "sterile" : "cart") : "sterile", go: h?.go || "p11" };
   $("#eType").value = f.type; $("#eName").value = f.name; $("#eDesc").value = f.desc; $("#eCat").value = f.cat; $("#eSt").value = f.st;
-  $("#eGo").innerHTML = MAPLIST.map(s => `<option value="${s}">${esc(PHOTOS[s].title)}</option>`).join(""); $("#eGo").value = f.go;
+  $("#eGo").innerHTML = `<option value="__new">＋ 上傳新照片</option>` + mapList().filter(s => PHOTOS[s]).map(s => `<option value="${s}">${esc(PHOTOS[s].title)}${PHOTOS[s].custom ? "（上傳）" : ""}</option>`).join(""); $("#eGo").value = f.go;
+  E.goImg = null; goUI();
   $("#catList").innerHTML = [...new Set(ITEMS.map(i => i.cat).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join("");
   const om = onMap(), cand = ITEMS.filter(i => !om.has(i.id) || i.id === h?.item);
   $("#eLink").innerHTML = `<option value="">＋ 新用物</option>` + cand.map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("");
@@ -412,10 +417,19 @@ function drawEImg() {
   $("#eImgPrev").innerHTML = src ? `<img src="${src}" alt="自訂圖片">` : `<span class="note">目前使用照片裁切</span>`;
   $("#eImgRm").hidden = !src;
 }
-function shrink(file) {
+function goUI() {
+  const g = $("#eGo").value, ph = PHOTOS[g], nw = g === "__new";
+  $("#eGoNew").hidden = !(nw || ph?.custom) || !(DB || (EXT && CONFIG.sheetUrl));
+  $("#eGoLbl").textContent = nw ? "新照片" : "更換這張照片";
+  const src = E.goImg || (!nw && ph?.src);
+  $("#eGoPrev").innerHTML = src ? `<img src="${src}" alt="連結照片預覽">` : `<span class="note">${nw ? "請選擇要上傳的照片" : "照片載入中"}</span>`;
+}
+$("#eGo").onchange = () => { E.goImg = null; goUI() };
+$("#eGoImg").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { E.goImg = await shrink(f, 1400); goUI() } catch { toast("無法讀取這張照片，請改用 JPG 或 PNG", 4000) } };
+function shrink(file, max = 900) {
   return new Promise((res, rej) => {
     const u = URL.createObjectURL(file), im = new Image();
-    im.onload = () => { const k = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg", 0.78)) };
+    im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg", 0.78)) };
     im.onerror = () => { URL.revokeObjectURL(u); rej() };
     im.src = u;
   });
@@ -462,7 +476,19 @@ $("#editForm").addEventListener("submit", async e => {
     if (old?.item && old.item !== id && old.item.startsWith("u")) delete CFG.items[old.item];
     CFG.items[id] = { ...(CFG.items[id] || {}), name: v.name, desc: v.desc, cat: v.cat || "其他", sterile: v.st === "sterile", pour: v.st === "pour", crop: [p, ...box], img };
     h = { item: id };
-  } else if (v.type === "go") h = { box, label: v.name, go: v.go };
+  } else if (v.type === "go") {
+    let go = v.go;
+    if (go === "__new" && !E.goImg) { $("#editErr").textContent = "請先選擇要上傳的照片"; return }
+    if (E.goImg) {
+      const iid = "x" + Date.now().toString(36) + "g";
+      $("#editErr").textContent = "上傳照片中…";
+      if (!(await saveImg(iid, E.goImg))) { $("#editErr").textContent = "照片上傳失敗（管理密碼錯誤或網路問題），請再試一次"; return }
+      IMGS[iid] = E.goImg; $("#editErr").textContent = "";
+      if (go === "__new") { go = "u" + Date.now().toString(36); CFG.photos[go] = { title: v.name, img: iid } }
+      else CFG.photos[go] = { ...CFG.photos[go], img: iid };
+    }
+    h = { box, label: v.name, go };
+  }
   else h = { box, label: v.name, info: v.desc, img };
   if (old) arr[idx] = h; else arr.push(h);
   CFG.hotspots[p] = arr; closeM("#mEdit"); persist();
@@ -842,7 +868,7 @@ const ready = (async () => {
           // 網站內建的設定比試算表新（例如從 Claude 預覽合併過來），管理者開啟時自動寫回試算表
           fetch(CONFIG.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ type: "config", key: LS.get("er-admin-key", ""), cfg: CFG }) }).then(() => toast("已把最新設定同步到 Google 試算表")).catch(() => { });
         }
-        fetch(CONFIG.sheetUrl + "?type=imgs&t=" + Date.now()).then(r => r.json()).then(o => { if (o && typeof o === "object") Object.assign(IMGS, o) }).catch(() => { });
+        fetch(CONFIG.sheetUrl + "?type=imgs&t=" + Date.now()).then(r => r.json()).then(o => { if (o && typeof o === "object") { Object.assign(IMGS, o); redrawMaps() } }).catch(() => { });
       }
       else { const c = CAN_EDIT && LS.get("er-cfg", null); if (c) { CFG = c; applyCfg() } }
       for (const m of MAPS) m.draw();
@@ -852,7 +878,7 @@ const ready = (async () => {
     if (user) CAN_EDIT = !!(await user.canEdit?.()) || !!(await user.isOwner?.());
     if (db) {
       DB = db;
-      db.collection("imgs").get().then(sn => { for (const d of sn.docs) IMGS[d.id] = d.data().data }).catch(() => { });
+      db.collection("imgs").get().then(sn => { for (const d of sn.docs) IMGS[d.id] = d.data().data; redrawMaps() }).catch(() => { });
       try { const s = await db.doc("config/map").get(); if (s.exists) { CFG = JSON.parse(JSON.stringify(s.data())); CFG.items ||= {}; CFG.hotspots ||= {}; applyCfg() } } catch { }
       if (user) UID = await user.id();
     }
@@ -975,6 +1001,7 @@ $("#viewBtn").onclick = () => { PREVIEW = !PREVIEW; for (const m of MAPS) m.edit
 
 /* ---------- 啟動 ---------- */
 const mapA = { m: makeMap($("#mapA"), "browse") }, mapB = { m: makeMap($("#mapB"), "pick") };
+function redrawMaps() { for (const x of [mapA, mapB]) if (x.m.stack.length) x.m.draw() }
 MAPS.push(mapA.m, mapB.m);
 addEventListener("claude:export", e => e.detail?.setRows?.("#statBody table:last-of-type", LS.get("er-records", []).map(r => ({ 時間: new Date(r.ts).toLocaleString(), 員編: r.staffId, 姓名: r.name, 情境: r.scenario, 分數: r.score, 完成率: r.completion + "%" }))));
 function start(d) {

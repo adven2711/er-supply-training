@@ -70,7 +70,7 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0 0 6px}
 .stage.hide-labels .hs span{display:none}
 .stage.editing.hide-labels .hs span{display:block}
 .zoom img.up,img.up{display:block;max-width:100%;max-height:60vh;margin:0 auto;border-radius:10px}
-#eImgPrev img{max-width:180px;max-height:140px;border-radius:8px;display:block}
+#eImgPrev img,#eGoPrev img{max-width:180px;max-height:140px;border-radius:8px;display:block}
 .imgrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .cw{position:relative;display:grid}
 .cw .choice{padding-bottom:40px}
@@ -340,6 +340,9 @@ th{font-size:13px;color:var(--mute)}
       <div class="imgrow"><div id="eImgPrev"></div><div style="display:grid;gap:6px"><input type="file" id="eImg" accept="image/*"><button type="button" id="eImgRm">改回照片裁切</button></div></div>
       <small class="note">照片太模糊時，可上傳近拍照片（會自動縮小）；學員點開時看到這張</small></div>
     <div class="field e-go"><label for="eGo">連到</label><select id="eGo"></select></div>
+    <div class="field e-go" id="eGoNew"><label for="eGoImg" id="eGoLbl">新照片</label>
+      <div class="imgrow"><div id="eGoPrev"></div><input type="file" id="eGoImg" accept="image/*"></div>
+      <small class="note">上傳後，點這個框就會打開這張照片；進去後可以再框選櫃子或用物。照片名稱使用上面的「名稱」。</small></div>
     <p class="err" id="editErr"></p>
     <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between">
       <div style="display:flex;gap:8px"><button type="button" id="eDel" style="color:var(--bad)">刪除</button><button type="button" id="eRedo">重新框選</button></div>
