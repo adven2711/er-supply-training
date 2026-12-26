@@ -92,7 +92,7 @@ function gateMode(reg, msg) {
   $("#gT").textContent = reg ? "第一次使用：建立帳號" : "學員登入";
   $("#gGo").textContent = reg ? "建立帳號並開始" : "登入開始訓練";
   $("#gMode").textContent = reg ? "已經有帳號？回到登入" : "第一次使用？建立帳號";
-  $("#gLead").textContent = msg || (reg ? "請設定暱稱與五位數密碼。之後登入只要輸入員編和密碼。" : "請輸入員工編號與五位數密碼。作答紀錄、稱號與榮譽榜會跟著您的員編保存。");
+  $("#gLead").textContent = msg || (reg ? "請設定暱稱與五位數密碼。之後登入只要輸入員編和密碼。" : "請輸入員工編號與五位數密碼。");
   $("#gErr").textContent = "";
 }
 $("#gMode").onclick = () => { gateMode(!regMode); (regMode ? $("#gNick") : $("#gPin")).focus() };
@@ -632,7 +632,7 @@ function setup(mode) {
   if (mode === "practice") {
     const admin = CAN_EDIT && !PREVIEW;
     const card = (attr, title, desc, key) => `<div class="cw"><button type="button" class="choice" ${attr}><b>${esc(title)}</b><small>${esc(desc)}</small></button>${admin ? `<button type="button" class="edt" data-key="${key}">編輯文字</button>` : ""}</div>`;
-    el.innerHTML = `<h2>練習模式</h2><p class="lead">不限時間。先選練習項目，再選一個情境。用物要到備物區拿，可隨時按「提示」。</p>
+    el.innerHTML = `<h2>練習模式</h2><p class="lead">不限時自由練習。</p>
       <h3>1. 選擇項目</h3><div class="choices" id="pPacks">${PK.map(p => { const t = projOf(p); return card(`data-k="${p.id}" aria-pressed="${g.pack === p.id}"`, t.name, t.desc, (p.custom ? "cpack:" : "pack:") + p.id) }).join("")}${admin ? `<button type="button" class="choice addc" id="addPack"><b>＋ 新增項目</b><small>例如：換藥、導尿、鼻胃管置放</small></button>` : ""}</div>
       <div id="pSc" style="margin-top:18px"></div>`;
     const showSc = () => {
@@ -651,7 +651,7 @@ function setup(mode) {
     };
     bindEdit();
   } else {
-    el.innerHTML = `<h2>挑戰模式</h2><p class="lead">隨機抽出臨床情境，限時 ${Math.round(CONFIG.challengeSeconds / 60)} 分鐘：先選對包布，再到備物區把用物拿回來放好。過程中醫師可能臨時追加用物！</p>
+    el.innerHTML = `<h2>挑戰模式</h2><p class="lead">隨機抽出臨床情境，限時 ${Math.round(CONFIG.challengeSeconds / 60)} 分鐘，過程中的突發狀況你能解決嗎?</p>
       <div class="panel chal">
         <img class="chalart" src="img/challenge.jpg" alt="限時挑戰：醫師緊急追加用物，護理師快手備物">
         <button class="pri big" type="button" id="cGo"><span class="go">▶</span>開始挑戰</button>
@@ -943,7 +943,7 @@ function bindAch() {
   for (const b of document.querySelectorAll("#achP .ach.on")) b.onclick = () => { LS.set("er-wear-" + player.id, wear === b.dataset.a ? "" : b.dataset.a); drawWho(); drawHonor() };
 }
 
-/* ---------- 榮譽榜：我的徽章＋各項目挑戰模式排行榜 ---------- */
+/* ---------- 快手榜：我的徽章＋各項目挑戰模式排行榜 ---------- */
 const projOfRec = r => r.project || SCN.find(s => s.id === r.scenarioId)?.pack || SCENARIOS.find(s => s.id === r.scenarioId)?.pack || "";
 function boardFrom(recs) {
   const best = {};

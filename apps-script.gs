@@ -93,7 +93,7 @@ function doGet(e) {
     return out({ v: API_VERSION, ok: true, nick: a.nick });
   }
   if (e.parameter.type === "board") {
-    // 榮譽榜：挑戰模式、完成率 100%、包布一次選對；每個項目每人取最快一次，前三名
+    // 快手榜：挑戰模式、完成率 100%、包布一次選對；每個項目每人取最快一次，前三名
     const sh = sheet_("成績"), n = sh.getLastRow(), best = {};
     if (n < 2) return out({ v: API_VERSION, board: {} });
     const nick = {}, an = accounts_().getLastRow();
