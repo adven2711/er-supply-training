@@ -962,7 +962,7 @@ async function drawHonor() {
   const { board, src } = await loadBoard();
   if (view !== "honor") return;
   /* 示範：網址加 ?demo 時，在傷口縫合榜放一筆「快手GM」（只顯示在這個畫面，不會存進成績） */
-  if (new URLSearchParams(location.search).has("demo")) board.suture = [{ nick: "快手GM", secs: 58, ts: Date.now(), scenario: "小腿撕裂傷縫合", demo: true }, ...(board.suture || [])].slice(0, 3);
+  if (new URLSearchParams(location.search).has("demo")) board.suture = [{ nick: "快手GM", secs: 58, ts: Date.now(), scenario: "小腿撕裂傷縫合", demo: true }, { nick: "縫合小天使", secs: 72, ts: Date.now() - 864e5, scenario: "手指切割傷", demo: true }, { nick: "急診新星", secs: 95, ts: Date.now() - 2 * 864e5, scenario: "兒童額頭撕裂傷", demo: true }];
   const medal = ["🥇", "🥈", "🥉"], dd = t => { const x = new Date(t); return `${x.getFullYear()}/${x.getMonth() + 1}/${x.getDate()}` };
   const boards = PK.map(p => {
     const l = board[p.id] || [];
