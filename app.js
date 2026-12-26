@@ -203,7 +203,7 @@ function makeMap(root, mode) {
       for (const b of ar.querySelectorAll(".area")) b.onclick = () => { m.stack.push(AREAS[+b.dataset.i].root); m.draw() };
       /* 照片還沒框選的用物：暫時列在這裡，學員才拿得到 */
       const om = onMap(), np = ITEMS.filter(i => !om.has(i.id)).sort((x, y) => (x.cat || "").localeCompare(y.cat || ""));
-      if (np.length) {
+      if (np.length && CAN_EDIT && !PREVIEW) {  /* 只有管理者看得到；學員視角不顯示 */
         const w = document.createElement("div"); w.className = "unframed";
         w.innerHTML = `<b>照片待補的用物</b><small class="note">這些用物還沒有在照片中框出位置，先從這裡${mode === "pick" ? "拿取" : "查看"}。</small><div>` + np.map(i => `<button type="button" data-u="${esc(i.id)}">${esc(i.name)}</button>`).join("") + `</div>`;
         ar.append(w);
