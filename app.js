@@ -79,29 +79,80 @@ function drawWho() {
   $("#whoTxt").textContent = player ? `${player.name}（${player.id}）${w ? "・" + w.name : ""}` : "尚未登入學員";
   $("#whoBtn").textContent = "登出";
 }
-function askWho(then) { afterWho = then || null; $("#pName").value = player?.name || ""; $("#pId").value = player?.id || ""; $("#whoErr").textContent = ""; openM("#mWho") }
+function askWho(then) { afterWho = then || null; showGate() }
 $("#whoBtn").onclick = () => { player = null; LS.set("er-player", null); drawWho(); showGate(true) };
+/* ---------- 帳號：員編＋五位數密碼；第一次另設暱稱 ----------
+   密碼只送出雜湊（SHA-256），試算表「帳號」工作表不存明碼。沒有試算表（或舊版 Apps Script）時存在本機。 */
+let regMode = false;
+function gateMode(reg, msg) {
+  regMode = reg;
+  for (const x of document.querySelectorAll("#gate .reg")) x.hidden = !reg;
+  $("#gNick").required = $("#gPin2").required = reg;
+  $("#gT").textContent = reg ? "第一次使用：建立帳號" : "學員登入";
+  $("#gGo").textContent = reg ? "建立帳號並開始" : "登入開始訓練";
+  $("#gMode").textContent = reg ? "已經有帳號？回到登入" : "第一次使用？建立帳號";
+  $("#gLead").textContent = msg || (reg ? "請設定暱稱與五位數密碼。之後登入只要輸入員編和密碼。" : "請輸入員工編號與五位數密碼。作答紀錄、稱號與榮譽榜會跟著您的員編保存。");
+  $("#gErr").textContent = "";
+}
+$("#gMode").onclick = () => { gateMode(!regMode); (regMode ? $("#gNick") : $("#gPin")).focus() };
 function showGate(clear) {
-  const last = LS.get("er-last", null) || LS.get("er-player", null);
-  $("#gName").value = clear ? "" : last?.name || ""; $("#gId").value = clear ? "" : last?.id || ""; $("#gErr").textContent = "";
-  $("#gate").hidden = false; ($("#gId").value ? $("#gate button") : $("#gId")).focus();
+  const last = LS.get("er-last", null);
+  $("#gId").value = clear ? "" : last?.id || ""; $("#gPin").value = $("#gPin2").value = $("#gNick").value = "";
+  gateMode(false);
+  $("#gate").hidden = false; ($("#gId").value ? $("#gPin") : $("#gId")).focus();
 }
-function setPlayer(name, id) {
-  player = { name, id }; LS.set("er-player", player); LS.set("er-last", player); drawWho();
-  syncMine(true).then(() => { if (view === "stats") drawStats() });
+async function pinHash(id, pin) {
+  const s = "er-prep|" + id + "|" + pin;
+  try { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("") }
+  catch { let h1 = 0x811c9dc5, h2 = 0x1000193; for (const c of s) { h1 = Math.imul(h1 ^ c.charCodeAt(0), 16777619) >>> 0; h2 = Math.imul(h2 + c.charCodeAt(0), 2654435761) >>> 0 } return (h1.toString(16) + h2.toString(16)).padEnd(32, "0") }
 }
-$("#gForm").addEventListener("submit", e => {
+let ACCT_REMOTE = null;  // true：試算表支援帳號；false：改用本機帳號
+async function acctLogin(id, h) {
+  if (CONFIG.sheetUrl && EXT && ACCT_REMOTE !== false) {
+    try {
+      const r = await (await fetch(`${CONFIG.sheetUrl}?type=login&id=${encodeURIComponent(id)}&h=${h}&t=${Date.now()}`)).json();
+      if (r?.v >= 2) { ACCT_REMOTE = true; return r }
+      ACCT_REMOTE = false;
+    } catch { return { err: true } }
+  }
+  ACCT_REMOTE ??= false;
+  const a = LS.get("er-accts", {})[id];
+  return !a ? { none: true } : a.h !== h ? { bad: true } : { ok: true, nick: a.nick };
+}
+async function acctReg(id, nick, h) {
+  if (ACCT_REMOTE) {
+    try {
+      await fetch(CONFIG.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ type: "reg", id, nick, h }) });
+      return await acctLogin(id, h);
+    } catch { return { err: true } }
+  }
+  const all = LS.get("er-accts", {}); if (all[id]) return { exists: true };
+  all[id] = { nick, h }; LS.set("er-accts", all); return { ok: true, nick };
+}
+function setPlayer(name, id, h) {
+  player = { name, id, h }; LS.set("er-player", player); LS.set("er-last", { id }); drawWho();
+  syncMine(true).then(() => { if (view === "stats") drawStats(); if (view === "honor") drawHonor() });
+}
+$("#gForm").addEventListener("submit", async e => {
   e.preventDefault();
-  const name = $("#gName").value.trim(), id = $("#gId").value.trim();
-  if (!name || !id) { $("#gErr").textContent = "請填寫姓名與員工編號"; return }
-  setPlayer(name, id); $("#gate").hidden = true;
+  const id = $("#gId").value.trim().toUpperCase(), pin = $("#gPin").value.trim(), nick = $("#gNick").value.trim();
+  const err = t => { $("#gErr").textContent = t; $("#gGo").disabled = false };
+  if (!id) return err("請輸入員工編號");
+  if (!/^\d{5}$/.test(pin)) return err("密碼請輸入 5 位數字");
+  if (regMode) { if (!nick) return err("請輸入暱稱"); if ($("#gPin2").value.trim() !== pin) return err("兩次輸入的密碼不一樣") }
+  $("#gGo").disabled = true; $("#gErr").textContent = regMode ? "建立帳號中…" : "登入中…";
+  const h = await pinHash(id, pin);
+  let r = await acctLogin(id, h);
+  if (r.err) return err("無法連線，請確認網路後再試一次");
+  if (regMode) {
+    if (r.ok || r.bad) return err("這個員編已經建立過帳號，請回到登入。忘記密碼請洽教育組。");
+    r = await acctReg(id, nick, h);
+    if (!r.ok) return err(r.exists ? "這個員編已經建立過帳號，請回到登入" : "建立帳號失敗，請再試一次");
+  } else if (r.none) { gateMode(true, "這個員編還沒有帳號。請設定暱稱，並再輸入一次密碼完成第一次登入。"); $("#gGo").disabled = false; $("#gNick").focus(); return }
+  else if (r.bad) return err("密碼錯誤。忘記密碼請洽教育組重設。");
+  $("#gGo").disabled = false; $("#gErr").textContent = "";
+  setPlayer(r.nick || nick, id, h); $("#gate").hidden = true;
   if (view === "stats") drawStats();
-});
-$("#whoForm").addEventListener("submit", e => {
-  e.preventDefault();
-  const name = $("#pName").value.trim(), id = $("#pId").value.trim();
-  if (!name || !id) { $("#whoErr").textContent = "請填寫姓名與員工編號"; return }
-  setPlayer(name, id); closeM("#mWho"); if (view === "stats" && !afterWho) drawStats();
   const f = afterWho; afterWho = null; f && f();
 });
 
@@ -113,13 +164,14 @@ function show(v) {
   for (const s of document.querySelectorAll(".view")) s.classList.toggle("on", s.id === "v-" + v);
   if ((v === "practice" || v === "challenge") && !G[v]) setup(v);
   if (v === "stats") drawStats();
+  if (v === "honor") drawHonor();
   if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v);
 }
 for (const b of document.querySelectorAll("nav button")) b.onclick = () => show(b.dataset.v);
 
 /* ---------- 地圖元件（瀏覽／拿取）---------- */
 let PREVIEW = false;
-const MAPLIST = ["p11", "p13", "p1", "p3", "p2", "p4", "p6", "p5", "p8", "p7", "p9", "p10", "p14", "p15", "p12"];
+const MAPLIST = ["p11", "p13", "p1", "p3", "p2", "p4", "p6", "p5", "p8", "p7", "p9", "p10", "p14", "p16", "p17", "p18", "p15", "p12"];
 const mapList = () => [...MAPLIST, ...Object.keys(CFG.photos || {})];
 const r1 = v => Math.round(v * 10) / 10;
 function makeMap(root, mode) {
@@ -133,6 +185,7 @@ function makeMap(root, mode) {
   const q = s => root.querySelector(s);
   const m = { mode, stack: ["@"], edit: false, redo: null, cur: () => m.stack[m.stack.length - 1] };
   const stage = q(".stage"), img = q(".stage img");
+  img.addEventListener("load", () => stage.classList.toggle("portrait", img.naturalHeight > img.naturalWidth * 1.05));
   stage.classList.add("hide-labels");
   q(".showLbl").onchange = e => stage.classList.toggle("hide-labels", !e.target.checked);
   m.setHide = (v, canToggle = true) => { q(".showLbl").checked = !v; stage.classList.toggle("hide-labels", v); q(".toggle").hidden = !canToggle };
@@ -804,7 +857,7 @@ function finish(g) {
   if (left && !(g.sure > Date.now())) { g.sure = Date.now() + 6000; toast(`用物清單還有 ${left} 項沒有放置，不會計分。確定完成請再按一次「確認完成」`, 5000); return } g.step = "done"; clearInterval(g.tick);
   if (!g.bag) g.bag = "";
   const r = evaluate(g);
-  const rec = { ts: Date.now(), name: player.name, staffId: player.id, mode: g.mode === "practice" ? "練習" : "挑戰", scenarioId: g.sc.id, scenario: g.sc.title, pack: BAG[g.bag]?.name || "未選", packOk: r.packOk, score: r.done, max: r.total, bonus: r.bonus, completion: r.completion, secs: r.secs, extra: !!g.extraOn, extraMet: r.extraMet, pen: r.pen, missing: r.rows.filter(x => x.miss).map(x => x.miss), wrong: r.rows.filter(x => x.wrong).map(x => x.wrong) };
+  const rec = { ts: Date.now(), name: player.name, staffId: player.id, mode: g.mode === "practice" ? "練習" : "挑戰", scenarioId: g.sc.id, scenario: g.sc.title, project: g.sc.pack, projectName: PACK[g.sc.pack] ? projOf(PACK[g.sc.pack]).name : "", pack: BAG[g.bag]?.name || "未選", packOk: r.packOk, score: r.done, max: r.total, bonus: r.bonus, completion: r.completion, secs: r.secs, extra: !!g.extraOn, extraMet: r.extraMet, pen: r.pen, missing: r.rows.filter(x => x.miss).map(x => x.miss), wrong: r.rows.filter(x => x.wrong).map(x => x.wrong) };
   const grp = k => r.rows.filter(x => x.k === k);
   const li = x => `<li><span class="k-${x.k}">${x.k === "ok" ? "✓" : x.k === "warn" ? "△" : x.k === "neu" ? "–" : "✗"}</span><span>${esc(x.t)}${x.d ? `<small>${esc(x.d)}</small>` : ""}</span><span></span></li>`;
   const key = r.list.map(n => `<li><span class="k-ok">•</span><span>${esc(ITEM[n.id].name)}${n.count > 1 ? ` ×${n.count}` : ""}${n.extra ? "（醫師追加）" : ""}<small>${n.alts?.length ? "可接受替代：" + esc(n.alts.map(a => ITEM[a.id]?.name + (a.note ? `（${a.note}）` : "")).join("、")) : ""}</small></span><span class="tag${n.dest === "cart" ? " cart" : ""}">${D[n.dest]}</span></li>`).join("");
@@ -833,7 +886,7 @@ function finish(g) {
   saveRec(rec).then(t => $("#saveSt").textContent = t);
 }
 /* ---------- 成就 ---------- */
-const myRecs = (extra) => { const R = LS.get("er-records", []).filter(r => player && r.staffId === player.id && r.name === player.name); if (extra) R.push(extra); return R.sort((a, b) => a.ts - b.ts) };
+const myRecs = (extra) => { const R = LS.get("er-records", []).filter(r => player && String(r.staffId).toUpperCase() === player.id); if (extra) R.push(extra); return R.sort((a, b) => a.ts - b.ts) };
 function unlocked(R) { const out = []; for (const a of ACHIEVEMENTS) { try { if (a.test(R, SCN)) out.push(a) } catch { } } return out }
 function checkAch(rec) {
   const k = "er-ach-" + player.id, got = LS.get(k, {}), fresh = [];
@@ -870,13 +923,59 @@ function achPanel() {
   LS.set(k, got);
   const wear = LS.get("er-wear-" + player.id, "");
   const n = ACHIEVEMENTS.filter(a => got[a.id]).length;
-  return `<div class="panel" style="margin-bottom:16px" id="achP"><div class="bar"><h3 style="margin:0">我的稱號 ${n} / ${ACHIEVEMENTS.length}</h3><small class="note">點已獲得的稱號，可配戴在名字旁邊</small></div>
+  return `<div class="panel" style="margin-bottom:16px" id="achP"><div class="bar"><h3 style="margin:0">我的徽章 ${n} / ${ACHIEVEMENTS.length}</h3><small class="note">點已獲得的稱號，可配戴在名字旁邊</small></div>
     <div class="meter big"><i style="width:${n / ACHIEVEMENTS.length * 100}%"></i></div><div class="achs">${ACHIEVEMENTS.map(a => achCard(a, !!got[a.id], got[a.id], wear === a.id)).join("")}</div>
     ${EXT && CONFIG.sheetUrl ? "" : `<p class="note">稱號紀錄存在這台裝置；換裝置作答會重新累積。</p>`}</div>`;
 }
 function bindAch() {
   const wear = LS.get("er-wear-" + player.id, "");
-  for (const b of document.querySelectorAll("#achP .ach.on")) b.onclick = () => { LS.set("er-wear-" + player.id, wear === b.dataset.a ? "" : b.dataset.a); drawWho(); drawStats() };
+  for (const b of document.querySelectorAll("#achP .ach.on")) b.onclick = () => { LS.set("er-wear-" + player.id, wear === b.dataset.a ? "" : b.dataset.a); drawWho(); drawHonor() };
+}
+
+/* ---------- 榮譽榜：我的徽章＋各項目挑戰模式排行榜 ---------- */
+const projOfRec = r => r.project || SCN.find(s => s.id === r.scenarioId)?.pack || SCENARIOS.find(s => s.id === r.scenarioId)?.pack || "";
+function boardFrom(recs) {
+  const best = {};
+  for (const r of recs) {
+    const p = projOfRec(r);
+    if (!p || r.mode !== "挑戰" || r.completion < 100 || !r.packOk || !(r.secs >= 0)) continue;
+    const id = String(r.staffId).toUpperCase(), b = (best[p] ||= {});
+    if (!b[id] || r.secs < b[id].secs || (r.secs === b[id].secs && r.ts < b[id].ts)) b[id] = { nick: r.name, secs: r.secs, ts: r.ts, scenario: r.scenario, me: player && id === player.id };
+  }
+  const out = {}; for (const [p, m] of Object.entries(best)) out[p] = Object.values(m).sort((x, y) => x.secs - y.secs || x.ts - y.ts).slice(0, 3);
+  return out;
+}
+async function loadBoard() {
+  if (CONFIG.sheetUrl && EXT) {
+    try { const r = await (await fetch(`${CONFIG.sheetUrl}?type=board&t=${Date.now()}`)).json(); if (r?.v >= 2) { for (const l of Object.values(r.board || {})) for (const x of l) x.me = player && x.nick === player.name; return { board: r.board || {}, src: "全院" } } } catch { }
+  }
+  if (DB) { try { const sn = await DB.collection("attempts").get(); return { board: boardFrom(sn.docs.flatMap(d => d.data().list || [])), src: "全院" } } catch { } }
+  return { board: boardFrom(LS.get("er-records", [])), src: "這台裝置" };
+}
+async function drawHonor() {
+  const body = $("#honorBody");
+  body.innerHTML = `<p class="note">載入中…</p>`;
+  await Promise.race([ready, new Promise(r => setTimeout(r, 5000))]);
+  if (player) await Promise.race([syncMine(), new Promise(r => setTimeout(r, 5000))]);
+  const { board, src } = await loadBoard();
+  if (view !== "honor") return;
+  const medal = ["🥇", "🥈", "🥉"], dd = t => { const x = new Date(t); return `${x.getFullYear()}/${x.getMonth() + 1}/${x.getDate()}` };
+  const boards = PK.map(p => {
+    const l = board[p.id] || [];
+    return `<div class="panel board"><h3>${esc(projOf(p).name)}</h3>${l.length ? `<ol>${l.map((x, i) => `<li class="${x.me ? "me" : ""}"><span class="rk" aria-label="第 ${i + 1} 名">${medal[i]}</span><span><b>${esc(x.nick || "（未命名）")}</b><small>${esc(x.scenario || "")}・${dd(x.ts)}</small></span><span class="tm">${fmt(x.secs)}</span></li>`).join("")}</ol>` : `<p class="empty">還沒有人上榜，快去挑戰！</p>`}</div>`;
+  }).join("");
+  const nickBtn = player && ACCT_REMOTE !== null ? `<button type="button" id="hNick">修改暱稱</button>` : "";
+  body.innerHTML = `<div class="bar" style="margin-bottom:8px"><h3 style="margin:0">挑戰模式排行榜</h3><small class="note">資料來源：${src}</small></div><div class="boards">${boards}</div>
+    ${player ? achPanel() : `<div class="panel"><p>登入後可以看到自己的徽章。</p></div>`}
+    ${nickBtn ? `<div class="panel" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>目前暱稱：<b>${esc(player.name)}</b></span>${nickBtn}</div>` : ""}`;
+  if (player) bindAch();
+  $("#hNick")?.addEventListener("click", async () => {
+    const n = (prompt("新的暱稱（最多 12 個字）", player.name) || "").trim().slice(0, 12);
+    if (!n || n === player.name) return;
+    if (ACCT_REMOTE) { try { await fetch(CONFIG.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ type: "nick", id: player.id, h: player.h, nick: n }) }) } catch { return toast("修改失敗，請再試一次") } }
+    else { const all = LS.get("er-accts", {}); if (all[player.id]) { all[player.id].nick = n; LS.set("er-accts", all) } }
+    player.name = n; LS.set("er-player", player); drawWho(); drawHonor(); toast("暱稱已更新");
+  });
 }
 
 /* ---------- 儲存 ---------- */
@@ -915,7 +1014,7 @@ function syncMine(force) {
   if (!(CONFIG.sheetUrl && EXT && player)) return Promise.resolve();
   if (syncP && !force) return syncP;
   const who = player;
-  return syncP = fetch(`${CONFIG.sheetUrl}?type=mine&id=${encodeURIComponent(who.id)}&name=${encodeURIComponent(who.name)}&t=${Date.now()}`).then(r => r.json()).then(list => {
+  return syncP = fetch(`${CONFIG.sheetUrl}?type=mine&id=${encodeURIComponent(who.id)}&name=${encodeURIComponent(who.name)}&h=${who.h || ""}&t=${Date.now()}`).then(r => r.json()).then(list => {
     if (!Array.isArray(list) || player !== who) return;
     const local = LS.get("er-records", []), k = r => r.staffId + "|" + Math.floor(r.ts / 1000) + "|" + r.scenario;
     const have = new Set(local.map(k));
@@ -973,12 +1072,12 @@ async function drawStats() {
   recs = recs.filter(r => r && r.ts).sort((a, b) => b.ts - a.ts);
   const admin = CAN_EDIT && !PREVIEW;
   if (!admin) {
-    if (!player) { lead.textContent = "請先輸入姓名與員工編號，才能查看自己的成績。"; body.innerHTML = `<div class="panel"><button class="pri" type="button" id="sWho">輸入學員資料</button></div>`; $("#sWho").onclick = () => askWho(drawStats); return }
-    recs = recs.filter(r => r.staffId === player.id && r.name === player.name); src = `${player.name}（${player.id}）的個人成績`;
+    if (!player) { lead.textContent = "請先登入，才能查看自己的學習紀錄。"; body.innerHTML = `<div class="panel"><button class="pri" type="button" id="sWho">登入</button></div>`; $("#sWho").onclick = () => askWho(drawStats); return }
+    recs = recs.filter(r => String(r.staffId).toUpperCase() === player.id); src = `${player.name}（${player.id}）的個人成績`;
   }
   lead.textContent = `資料來源：${src}・共 ${recs.length} 筆`;
-  const ach = admin ? "" : achPanel();
-  if (!recs.length) { body.innerHTML = ach + `<div class="panel"><p>還沒有作答紀錄。完成一次練習或挑戰後，成績會出現在這裡。</p></div>`; if (!admin) bindAch(); return }
+  const ach = "";
+  if (!recs.length) { body.innerHTML = `<div class="panel"><p>還沒有作答紀錄。完成一次練習或挑戰後，成績會出現在這裡。</p></div>`; return }
   const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
   const people = {}; for (const r of recs) { const p = people[r.staffId] ||= { name: r.name, unit: r.unit, n: 0, best: 0, comp: [], last: 0 }; p.n++; p.best = Math.max(p.best, r.completion || 0); p.comp.push(r.completion); p.last = Math.max(p.last, r.ts) }
   const bySc = {}; for (const r of recs) (bySc[r.scenario] ||= []).push(r.completion);
@@ -1000,7 +1099,6 @@ async function drawStats() {
     <div class="panel"><div class="bar"><h3 style="margin:0">作答明細</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="sQ" placeholder="搜尋姓名、員編、情境" aria-label="搜尋作答明細" style="width:220px"><button type="button" id="sCsv">複製 CSV（可貼到 Excel）</button></div></div>
       <div class="scroll"><table class="stack"><thead><tr><th>時間</th><th>員編</th><th>姓名</th><th>模式</th><th>情境</th><th>包布</th><th>完成率</th><th>用時</th><th>漏拿／錯誤</th></tr></thead><tbody>
       ${shown.slice(0, 300).map(r => `<tr><td>${d(r.ts)}</td><td>${esc(r.staffId)}</td><td>${esc(r.name)}</td><td>${esc(r.mode)}</td><td>${esc(r.scenario)}</td><td>${r.packOk ? "✓" : "✗ "}${esc(r.pack)}</td><td>${r.completion}%</td><td>${fmt(r.secs)}</td><td>${esc([...(r.missing || []), ...(r.wrong || [])].join("、"))}</td></tr>`).join("")}</tbody></table></div></div>`;
-  if (!admin) bindAch();
   const q = $("#sQ"); q.value = statQ; q.oninput = () => { statQ = q.value.trim().toLowerCase(); const pos = q.selectionStart; drawStats().then(() => { const n = $("#sQ"); n.focus(); n.setSelectionRange(pos, pos) }) };
   $("#sCsv").onclick = async () => {
     const head = ["時間", "員編", "姓名", "模式", "情境", "包布", "包布正確", "完成樣數", "應備樣數", "完成率%", "秒數", "漏拿", "錯誤"];
@@ -1031,9 +1129,9 @@ addEventListener("claude:export", e => e.detail?.setRows?.("#statBody table:last
 function start(d) {
   showGate(); drawWho(); drawView(); ready.then(drawView); for (const m of MAPS) m.draw();
   const h = location.hash.slice(1);
-  show(h === "ach" ? "stats" : ["map", "practice", "challenge", "stats"].includes(h) ? h : d?.view || "map");
+  show(h === "ach" ? "honor" : ["map", "practice", "challenge", "honor", "stats"].includes(h) ? h : d?.view || "map");
 }
 window.claude?.hot?.snapshot?.(() => ({ view }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["map", "practice", "challenge", "stats"].includes(h) && h !== view) show(h) });
+addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["map", "practice", "challenge", "honor", "stats"].includes(h) && h !== view) show(h) });
 }

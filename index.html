@@ -34,6 +34,8 @@ header{background:var(--teal);color:#fff}
 .credit .sep{margin:0 6px;opacity:.6}
 #gate{position:fixed;inset:0;z-index:200;background:#fff;overflow:auto;display:grid;grid-template-rows:1fr auto;color:#1c2333}
 #gate[hidden]{display:none!important}
+#gate .reg[hidden]{display:none}
+.linkb{background:none!important;border:0!important;color:var(--teal)!important;text-decoration:underline;box-shadow:none!important;min-height:36px;font-weight:500}
 #gate .gin{display:grid;place-items:center;padding:24px 16px}
 #gate .gbox{width:min(400px,100%);display:grid;gap:14px;text-align:center}
 #gate .glogo{width:min(300px,72vw);height:auto;margin:0 auto 4px;display:block}
@@ -61,8 +63,10 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0 0 6px}
 @media(max-width:860px){.mapgrid{grid-template-columns:minmax(0,1fr)}}
 .crumbs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;font-size:14px}
 .crumbs button{min-height:36px;padding:4px 10px}
-.stage{position:relative;margin:0 auto;border-radius:14px;overflow:hidden;background:#000;width:fit-content;max-width:100%}
-.stage img{display:block;max-width:100%;max-height:72vh;width:auto;height:auto}
+.stage{position:relative;margin:0 auto;border-radius:14px;overflow:hidden;background:#000;width:100%;max-width:100%}
+.stage img{display:block;width:100%;height:auto}
+/* 直式照片（全景）限制寬度，避免過長；仍比原本大很多 */
+.stage.portrait{max-width:min(100%,820px)}
 .hs{position:absolute;border:2px dashed #ffffffdd;border-radius:8px;background:#0e5a5c26;box-shadow:0 0 0 1px #0006;cursor:pointer;transition:background .15s}
 .hs:hover,.hs.lit{background:#e0352b40;border-color:#fff}
 .hs.go{border-style:dashed;background:#ffffff1a}
@@ -107,6 +111,15 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0 0 6px}
 .arow .rm{min-width:40px}.arow .full{flex-basis:100%}.arow .ck{display:flex;gap:4px;align-items:center;font-size:14px}
 .ta{width:100%;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line)}
 .cw .edt{position:absolute;right:8px;bottom:8px;font-size:13px;padding:4px 10px}
+.boards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-bottom:16px}
+.board h3{margin:0 0 8px;font-size:18px}
+.board ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.board li{display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:light-dark(#f7f4ec,#2a2a26)}
+.board li .rk{font-size:26px;text-align:center}
+.board li b{font-size:17px}.board li small{display:block;color:var(--mute);font-size:13px}
+.board li .tm{font-variant-numeric:tabular-nums;font-weight:800;font-size:20px;color:var(--teal)}
+.board li.me{outline:2px solid var(--teal)}
+.board .empty{color:var(--mute);padding:8px 2px}
 .achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:12px}
 .ach{display:grid;justify-items:center;text-align:center;gap:4px;padding:14px 10px;border-radius:14px;background:#fff;border:1px solid var(--line)}
 .ach svg{width:60px;height:68px}
@@ -225,7 +238,6 @@ th{font-size:13px;color:var(--mute)}
 .area .cover.none{background:repeating-linear-gradient(45deg,var(--bg) 0 12px,var(--panel) 12px 24px);border:2px dashed var(--line)}
 .area b{font-size:18px}
 .area:disabled{opacity:.7}
-.stage img{max-height:80vh}
 .crumbs .back{font-weight:700}
 .stage.editing .hs{cursor:move;touch-action:none}
 .rz{position:absolute;right:0;bottom:0;width:22px;height:22px;background:#ffd54a;border:2px solid #000;border-radius:4px;cursor:nwse-resize;z-index:3}
@@ -286,6 +298,7 @@ th{font-size:13px;color:var(--mute)}
     <button role="tab" data-v="map" aria-selected="true">環境地圖</button>
     <button role="tab" data-v="practice" aria-selected="false">練習模式</button>
     <button role="tab" data-v="challenge" aria-selected="false">挑戰模式</button>
+    <button role="tab" data-v="honor" aria-selected="false">榮譽榜</button>
     <button role="tab" data-v="stats" aria-selected="false">學習紀錄</button>
   </nav>
 </header>
@@ -301,6 +314,11 @@ th{font-size:13px;color:var(--mute)}
   <section class="view" id="v-practice"></section>
   <section class="view" id="v-challenge"></section>
 
+  <section class="view" id="v-honor">
+    <h2>榮譽榜</h2>
+    <p class="lead">挑戰模式中，完成率 100%、包布一次選對、用時最短的前三名會留在這裡。有人更快就會被擠下榜！</p>
+    <div id="honorBody"></div>
+  </section>
   <section class="view" id="v-stats">
     <h2 id="statH">學習紀錄</h2>
     <p class="lead" id="statLead">載入中…</p>
@@ -313,12 +331,15 @@ th{font-size:13px;color:var(--mute)}
   <div class="gin"><div class="gbox">
     <img class="glogo" src="img/logo.png" alt="急診備物快手 ER Prep Speedster">
     <h2 id="gT" style="margin:0;font-size:22px">學員登入</h2>
-    <p>請輸入員工編號與姓名，作答紀錄與稱號會跟著您的員編保存。</p>
+    <p id="gLead">請輸入員工編號與五位數密碼。作答紀錄、稱號與榮譽榜會跟著您的員編保存。</p>
     <form id="gForm">
       <div><label for="gId">員工編號</label><input id="gId" autocomplete="username" autocapitalize="characters" required></div>
-      <div><label for="gName">姓名</label><input id="gName" autocomplete="name" required></div>
-      <p class="err" id="gErr"></p>
-      <button type="submit">登入開始訓練</button>
+      <div><label for="gPin">五位數密碼</label><input id="gPin" type="password" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="current-password" required></div>
+      <div class="reg" hidden><label for="gPin2">再輸入一次密碼</label><input id="gPin2" type="password" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="new-password"></div>
+      <div class="reg" hidden><label for="gNick">暱稱（顯示在遊戲與榮譽榜）</label><input id="gNick" maxlength="12" autocomplete="nickname"></div>
+      <p class="err" id="gErr" role="alert"></p>
+      <button type="submit" id="gGo">登入開始訓練</button>
+      <button type="button" class="linkb" id="gMode">第一次使用？建立帳號</button>
     </form>
   </div></div>
   <div class="credit">製作者：劉恒毅（F0050）<span class="sep">｜</span>單位：亞東醫院急診室<span class="sep">｜</span>版本 1.0.1</div>
@@ -422,16 +443,6 @@ th{font-size:13px;color:var(--mute)}
   <div id="infoAct" style="display:flex;gap:8px;justify-content:end"></div>
 </div></div>
 
-<div class="modal" id="mWho" role="dialog" aria-modal="true" aria-labelledby="whoT"><div class="box">
-  <h2 id="whoT">學員資料</h2>
-  <p class="lead">成績會以姓名與員工編號記錄，供教育組統計。</p>
-  <form id="whoForm">
-    <div class="field"><label for="pId">員工編號</label><input id="pId" inputmode="text" required></div>
-    <div class="field"><label for="pName">姓名</label><input id="pName" autocomplete="name" required></div>
-    <p class="err" id="whoErr"></p>
-    <div style="display:flex;gap:8px;justify-content:end"><button type="button" data-close>取消</button><button class="pri" type="submit">開始</button></div>
-  </form>
-</div></div>
 
 <div class="modal" id="mKey" role="dialog" aria-modal="true" aria-labelledby="kT"><div class="box">
   <h2 id="kT">管理密碼</h2>
@@ -444,7 +455,7 @@ th{font-size:13px;color:var(--mute)}
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="data.js?v=1798280917"></script>
-<script src="app.js?v=1798280917"></script>
+<script src="data.js?v=1798290431"></script>
+<script src="app.js?v=1798290431"></script>
 </body>
 </html>
