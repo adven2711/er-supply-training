@@ -180,8 +180,7 @@ function makeMap(root, mode) {
       <div class="maptools"><div class="crumbs"></div><div class="tools" hidden><button type="button" class="tEdit" aria-pressed="false">編輯框選</button><button type="button" class="tExport">複製設定</button><button type="button" class="tReset">還原此照片</button></div></div>
       <div class="edithelp" hidden><b>編輯中</b>：在空白處<b>拖曳</b>框出新用物；<b>拖曳框</b>可移動、拖<b>右下角黃色方塊</b>可改大小；<b>點一下框</b>可改名稱或刪除。改完自動儲存。
         <div class="nophoto"></div></div>
-      <div class="areabar" hidden></div>
-      <div class="areas" hidden></div><div class="stagewrap"><div class="stage"><img alt="" draggable="false"></div><button type="button" class="nav prev" aria-label="上一張" hidden>‹</button><button type="button" class="nav next" aria-label="下一張" hidden>›</button></div>
+      <div class="areas" hidden></div><div class="mapbody"><div class="areabar" hidden></div><div class="stagewrap"><div class="stage"><img alt="" draggable="false"></div><button type="button" class="nav prev" aria-label="上一張" hidden>‹</button><button type="button" class="nav next" aria-label="下一張" hidden>›</button></div></div>
       <label class="toggle"><input type="checkbox" class="showLbl"> 顯示名稱</label>
     </div>`;
   const q = s => root.querySelector(s);
@@ -214,10 +213,8 @@ function makeMap(root, mode) {
     }
     if (img.getAttribute("src") !== PHOTOS[p].src) { img.src = PHOTOS[p].src; img.alt = PHOTOS[p].title }
     const cr = q(".crumbs");
-    /* 路徑：每一層都可以直接點回去 */
-    cr.innerHTML = (m.stack.length > 1 ? `<button type="button" class="back">← 返回</button>` : "") + m.stack.map((s, i) => i === m.stack.length - 1 ? `<b>${esc(PHOTOS[s].title)}</b>` : `<button type="button" class="crumb" data-i="${i}">${s === "@" ? "全部區域" : esc(PHOTOS[s]?.title || s)}</button><span class="sep">›</span>`).join("");
+    cr.innerHTML = (m.stack.length > 1 ? `<button type="button" class="back">← 返回</button>` : "") + `<b>${esc(PHOTOS[p].title)}</b>`;
     cr.querySelector(".back")?.addEventListener("click", () => { m.stack.pop(); m.draw() });
-    for (const b of cr.querySelectorAll(".crumb")) b.onclick = () => { m.stack = m.stack.slice(0, +b.dataset.i + 1); m.draw() };
     const sib = siblings(), si = sib.indexOf(p);
     q(".prev").hidden = q(".next").hidden = m.edit || sib.length < 2 || si < 0;
     if (si >= 0) { q(".prev").title = "上一張：" + PHOTOS[sib[(si - 1 + sib.length) % sib.length]].title; q(".next").title = "下一張：" + PHOTOS[sib[(si + 1) % sib.length]].title }
@@ -271,10 +268,10 @@ function makeMap(root, mode) {
   stage.addEventListener("touchend", e => { if (!sw) return; const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y; sw = null; if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) step(dx < 0 ? 1 : -1) }, { passive: true });
   /* 區域捷徑列：在任何一層都能直接跳到別的區域 */
   function drawBar(top) {
-    const bar = q(".areabar"); bar.hidden = top;
+    const bar = q(".areabar"); bar.hidden = top; q(".mapbody").classList.toggle("top", top);
     if (top) return;
     const curRoot = m.stack[1];
-    bar.innerHTML = `<span>快速切換區域：</span>` + AREAS.filter(a => a.root && PHOTOS[a.root]).map(a => `<button type="button" data-r="${a.root}" aria-pressed="${a.root === curRoot}">${esc(a.name)}</button>`).join("");
+    bar.innerHTML = `<span>切換區域</span>` + AREAS.filter(a => a.root && PHOTOS[a.root]).map(a => `<button type="button" data-r="${a.root}" aria-pressed="${a.root === curRoot}">${esc(a.name)}</button>`).join("");
     for (const b of bar.querySelectorAll("[data-r]")) b.onclick = () => { m.stack = ["@", b.dataset.r]; m.draw() };
   }
   q(".tEdit").onclick = () => { m.edit = !m.edit; m.redo = null; m.draw(); if (m.edit) toast("編輯模式：拖曳空白處新增框，拖曳既有框可移動或改大小") };
