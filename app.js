@@ -1158,6 +1158,19 @@ $("#viewBtn").onclick = () => { PREVIEW = !PREVIEW; for (const m of MAPS) m.edit
 
 /* ---------- 啟動 ---------- */
 const mapA = { m: makeMap($("#mapA"), "browse") }, mapB = { m: makeMap($("#mapB"), "pick") };
+/* 自動更新：瀏覽器可能沿用舊網頁約 10 分鐘，發現有新版就直接換成新版 */
+(() => {
+  const u = new URL(location.href);
+  if (u.searchParams.has("_v")) { u.searchParams.delete("_v"); history.replaceState(null, "", u.pathname + u.search + u.hash) }
+  if (!window.BUILD_V || location.protocol === "file:") return;
+  const check = () => fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(v => {
+    v = v.trim(); if (!/^\d+$/.test(v) || +v <= +window.BUILD_V) return;
+    if (sessionStorage.getItem("er-upd") === v) return; sessionStorage.setItem("er-upd", v);
+    if (Object.values(G).some(x => x && x.step && !["setup", "done", "result"].includes(x.step))) return toast("網站有新版本，完成這局後重新整理即可更新", 6000);
+    const n = new URL(location.href); n.searchParams.set("_v", v); location.replace(n.href);
+  }).catch(() => { });
+  check(); document.addEventListener("visibilitychange", () => { if (!document.hidden) check() });
+})();
 document.addEventListener("keydown", e => {
   if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
   if (e.target.closest?.("input,textarea,select")) return;
