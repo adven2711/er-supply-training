@@ -163,7 +163,8 @@ function makeMap(root, mode) {
     for (const h of stage.querySelectorAll(".hs")) h.remove();
     (HOT[p] || []).forEach((h, idx) => {
       const it = h.item && ITEM[h.item]; if (h.item && !it) return;
-      const box = it ? (it.crop ? it.crop.slice(1) : h.box) : h.box; if (!box) return;
+      /* 同一個用物可以放在好幾張照片：框存在 h.box；沒有時用用物本身的裁切（同一張照片才用） */
+      const box = h.box || (it?.crop && it.crop[0] === p ? it.crop.slice(1) : null); if (!box) return;
       const label = it ? it.name : h.label;
       const el = document.createElement("button"); el.type = "button";
       el.className = "hs" + (h.go ? " go" : "");
@@ -174,7 +175,7 @@ function makeMap(root, mode) {
       el.onclick = () => {
         if (m.edit) return;
         if (h.go) { if (PHOTOS[h.go]) { m.stack.push(h.go); m.draw() } else toast("這張照片找不到，請管理者重新設定", 3000) }
-        else if (it) showInfo(it, mode === "pick" ? take : null);
+        else if (it) showInfo(h.box ? { ...it, crop: [p, ...box] } : it, mode === "pick" ? take : null);
         else showInfo({ name: label, desc: h.info || "", crop: [p, ...box], img: h.img });
       };
       stage.append(el);
@@ -421,8 +422,9 @@ function openEdit(m, p, idx, box, keep) {
   $("#eGo").innerHTML = `<option value="__new">＋ 上傳新照片</option>` + mapList().filter(s => PHOTOS[s]).map(s => `<option value="${s}">${esc(PHOTOS[s].title)}${PHOTOS[s].custom ? "（上傳）" : ""}</option>`).join(""); $("#eGo").value = f.go;
   E.goImg = null; goUI();
   $("#catList").innerHTML = [...new Set(ITEMS.map(i => i.cat).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join("");
-  const om = onMap(), cand = ITEMS.filter(i => !om.has(i.id) || i.id === h?.item);
-  $("#eLink").innerHTML = `<option value="">＋ 新用物</option>` + cand.map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("");
+  const om = onMap(), byCat = {};
+  for (const i of ITEMS) (byCat[i.cat || "其他"] ||= []).push(i);
+  $("#eLink").innerHTML = `<option value="">＋ 新用物</option>` + Object.entries(byCat).map(([c, l]) => `<optgroup label="${esc(c)}">` + l.map(i => `<option value="${esc(i.id)}">${esc(i.name)}${om.has(i.id) && i.id !== h?.item ? "（已在其他位置）" : ""}</option>`).join("") + `</optgroup>`).join("");
   $("#eLink").value = keep?.link ?? h?.item ?? "";
   $("#eDel").hidden = idx == null; $("#editErr").textContent = "";
   E.img = (it ? it.img : h?.img) || ""; E.newImg = null;
@@ -474,7 +476,7 @@ $("#eType").onchange = typeUI;
 $("#eRedo").onclick = () => { E.m.redo = { p: E.p, idx: E.idx, form: formVals() }; closeM("#mEdit"); toast("請在照片上重新拖曳框選", 3500) };
 $("#eDel").onclick = () => {
   const { p, idx } = E, arr = [...HOT[p]], [h] = arr.splice(idx, 1);
-  if (h.item?.startsWith("u")) delete CFG.items[h.item];
+  if (h.item?.startsWith("u") && !usedElsewhere(h.item, p, idx)) delete CFG.items[h.item];
   CFG.hotspots[p] = arr; closeM("#mEdit"); persist();
 };
 $("#editForm").addEventListener("submit", async e => {
@@ -492,9 +494,10 @@ $("#editForm").addEventListener("submit", async e => {
   let h;
   if (v.type === "item") {
     const id = v.link || "u" + Date.now().toString(36);
-    if (old?.item && old.item !== id && old.item.startsWith("u")) delete CFG.items[old.item];
-    CFG.items[id] = { ...(CFG.items[id] || {}), name: v.name, desc: v.desc, cat: v.cat || "其他", sterile: v.st === "sterile", pour: v.st === "pour", crop: [p, ...box], img };
-    h = { item: id };
+    const om = onMap(), elsewhere = om.has(id) && !(old?.item === id && !old.box);
+    if (old?.item && old.item !== id && old.item.startsWith("u") && !usedElsewhere(old.item, p, idx)) delete CFG.items[old.item];
+    CFG.items[id] = { ...(CFG.items[id] || {}), name: v.name, desc: v.desc, cat: v.cat || "其他", sterile: v.st === "sterile", pour: v.st === "pour", img, ...(elsewhere ? {} : { crop: [p, ...box] }) };
+    h = elsewhere ? { item: id, box } : { item: id };
   } else if (v.type === "go") {
     let go = v.go;
     if (go === "__new" && !E.goImg) { $("#editErr").textContent = "請先選擇要上傳的照片"; return }
@@ -512,9 +515,11 @@ $("#editForm").addEventListener("submit", async e => {
   if (old) arr[idx] = h; else arr.push(h);
   CFG.hotspots[p] = arr; closeM("#mEdit"); persist();
 });
+/* 這個用物是否還框在別的位置 */
+function usedElsewhere(id, p, idx) { return Object.entries(HOT).some(([q, a]) => a.some((h, i) => h.item === id && !(q === p && i === idx))) }
 function saveBox(p, idx, box) {
   const arr = [...HOT[p]], h = arr[idx];
-  if (h.item) CFG.items[h.item] = { ...(CFG.items[h.item] || {}), crop: [p, ...box] };
+  if (h.item && !h.box) CFG.items[h.item] = { ...(CFG.items[h.item] || {}), crop: [p, ...box] };
   else arr[idx] = { ...h, box };
   CFG.hotspots[p] = arr; persist();
 }
