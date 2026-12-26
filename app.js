@@ -961,10 +961,12 @@ async function drawHonor() {
   if (player) await Promise.race([syncMine(), new Promise(r => setTimeout(r, 5000))]);
   const { board, src } = await loadBoard();
   if (view !== "honor") return;
+  /* 示範：網址加 ?demo 時，在傷口縫合榜放一筆「快手GM」（只顯示在這個畫面，不會存進成績） */
+  if (new URLSearchParams(location.search).has("demo")) board.suture = [{ nick: "快手GM", secs: 58, ts: Date.now(), scenario: "小腿撕裂傷縫合", demo: true }, ...(board.suture || [])].slice(0, 3);
   const medal = ["🥇", "🥈", "🥉"], dd = t => { const x = new Date(t); return `${x.getFullYear()}/${x.getMonth() + 1}/${x.getDate()}` };
   const boards = PK.map(p => {
     const l = board[p.id] || [];
-    return `<div class="panel board"><h3>${esc(projOf(p).name)}</h3>${l.length ? `<ol>${l.map((x, i) => `<li class="${x.me ? "me" : ""}"><span class="rk" aria-label="第 ${i + 1} 名">${medal[i]}</span><span><b>${esc(x.nick || "（未命名）")}</b><small>${esc(x.scenario || "")}・${dd(x.ts)}</small></span><span class="tm">${fmt(x.secs)}</span></li>`).join("")}</ol>` : `<p class="empty">還沒有人上榜，快去挑戰！</p>`}</div>`;
+    return `<div class="panel board"><h3>${esc(projOf(p).name)}</h3>${l.length ? `<ol>${l.map((x, i) => `<li class="${x.me ? "me" : ""}"><span class="rk" aria-label="第 ${i + 1} 名">${medal[i]}</span><span><b>${esc(x.nick || "（未命名）")}</b>${x.demo ? ` <span class="tag cart">示範</span>` : ""}<small>${esc(x.scenario || "")}・${dd(x.ts)}</small></span><span class="tm">${fmt(x.secs)}</span></li>`).join("")}</ol>` : `<p class="empty">還沒有人上榜，快去挑戰！</p>`}</div>`;
   }).join("");
 
   body.innerHTML = `<div class="bar" style="margin-bottom:8px"><h3 style="margin:0">挑戰模式排行榜</h3><small class="note">資料來源：${src}</small></div><div class="boards">${boards}</div>
