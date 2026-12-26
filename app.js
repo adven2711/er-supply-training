@@ -180,7 +180,7 @@ function makeMap(root, mode) {
       <div class="maptools"><div class="crumbs"></div><div class="tools" hidden><button type="button" class="tEdit" aria-pressed="false">編輯框選</button><button type="button" class="tExport">複製設定</button><button type="button" class="tReset">還原此照片</button></div></div>
       <div class="edithelp" hidden><b>編輯中</b>：在空白處<b>拖曳</b>框出新用物；<b>拖曳框</b>可移動、拖<b>右下角黃色方塊</b>可改大小；<b>點一下框</b>可改名稱或刪除。改完自動儲存。
         <div class="nophoto"></div></div>
-      <div class="areas" hidden></div><div class="mapbody"><div class="areabar" hidden></div><div class="stagewrap"><div class="stage"><img alt="" draggable="false"></div><button type="button" class="nav prev" aria-label="上一張" hidden>‹</button><button type="button" class="nav next" aria-label="下一張" hidden>›</button></div></div>
+      <div class="areas" hidden></div><div class="mapbody"><div class="areabar" hidden></div><div class="stagewrap"><div class="stage"><img alt="" draggable="false"></div></div></div>
       <label class="toggle"><input type="checkbox" class="showLbl"> 顯示名稱</label>
     </div>`;
   const q = s => root.querySelector(s);
@@ -215,9 +215,6 @@ function makeMap(root, mode) {
     const cr = q(".crumbs");
     cr.innerHTML = (m.stack.length > 1 ? `<button type="button" class="back">← 返回</button>` : "") + `<b>${esc(PHOTOS[p].title)}</b>`;
     cr.querySelector(".back")?.addEventListener("click", () => { m.stack.pop(); m.draw() });
-    const sib = siblings(), si = sib.indexOf(p);
-    q(".prev").hidden = q(".next").hidden = m.edit || sib.length < 2 || si < 0;
-    if (si >= 0) { q(".prev").title = "上一張：" + PHOTOS[sib[(si - 1 + sib.length) % sib.length]].title; q(".next").title = "下一張：" + PHOTOS[sib[(si + 1) % sib.length]].title }
     for (const h of stage.querySelectorAll(".hs")) h.remove();
     (HOT[p] || []).forEach((h, idx) => {
       const it = h.item && ITEM[h.item]; if (h.item && !it) return;
@@ -249,23 +246,6 @@ function makeMap(root, mode) {
     stage.classList.toggle("editing", m.edit);
     stage.classList.toggle("learner", mode === "pick" || !(CAN_EDIT && !PREVIEW));
   };
-  /* 同一層的照片：全景照片之間＝各區域；更深一層＝上一張照片裡連過去的照片 */
-  function siblings() {
-    const st = m.stack, par = st[st.length - 2];
-    if (!par) return [];
-    if (par === "@") return AREAS.filter(a => a.root && PHOTOS[a.root]).map(a => a.root);
-    return [...new Set((HOT[par] || []).filter(h => h.go && PHOTOS[h.go]).map(h => h.go))];
-  }
-  function step(d) {
-    if (m.edit) return; const sib = siblings(), i = sib.indexOf(m.cur()); if (sib.length < 2 || i < 0) return;
-    m.stack[m.stack.length - 1] = sib[(i + d + sib.length) % sib.length]; m.draw();
-  }
-  m.step = step;
-  q(".prev").onclick = () => step(-1); q(".next").onclick = () => step(1);
-  /* 手機：左右滑動換張 */
-  let sw = null;
-  stage.addEventListener("touchstart", e => { if (!m.edit && e.touches.length === 1) sw = { x: e.touches[0].clientX, y: e.touches[0].clientY } }, { passive: true });
-  stage.addEventListener("touchend", e => { if (!sw) return; const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y; sw = null; if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) step(dx < 0 ? 1 : -1) }, { passive: true });
   /* 區域捷徑列：在任何一層都能直接跳到別的區域 */
   function drawBar(top) {
     const bar = q(".areabar"); bar.hidden = top; q(".mapbody").classList.toggle("top", top);
@@ -1171,15 +1151,6 @@ const mapA = { m: makeMap($("#mapA"), "browse") }, mapB = { m: makeMap($("#mapB"
   }).catch(() => { });
   check(); document.addEventListener("visibilitychange", () => { if (!document.hidden) check() });
 })();
-document.addEventListener("keydown", e => {
-  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-  if (e.target.closest?.("input,textarea,select")) return;
-  const open = [...document.querySelectorAll(".modal.on")].map(d => d.id);
-  if (open.some(id => id !== "mPick")) return;
-  const x = open.includes("mPick") ? mapB : (view === "map" ? mapA : null);
-  if (!x || !x.m.stack.length || x.m.cur() === "@") return;
-  x.m.step(e.key === "ArrowLeft" ? -1 : 1);
-});
 function redrawMaps() { for (const x of [mapA, mapB]) if (x.m.stack.length) x.m.draw() }
 MAPS.push(mapA.m, mapB.m);
 addEventListener("claude:export", e => e.detail?.setRows?.("#statBody table:last-of-type", LS.get("er-records", []).map(r => ({ 時間: new Date(r.ts).toLocaleString(), 員編: r.staffId, 姓名: r.name, 情境: r.scenario, 分數: r.score, 完成率: r.completion + "%" }))));
