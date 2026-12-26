@@ -100,7 +100,7 @@ function doGet(e) {
     if (an > 1) for (const a of accounts_().getRange(2, 1, an - 1, 2).getValues()) nick[normId_(a[0])] = String(a[1]);
     for (const r of sh.getRange(2, 1, n - 1, Math.max(sh.getLastColumn(), 21)).getValues()) {
       const proj = String(r[19] || ""), id = normId_(r[1]), secs = Number(r[11]);
-      if (!proj || r[3] !== "挑戰" || Number(r[10]) < 100 || r[6] !== "是" || !(secs >= 0)) continue;
+      if (!proj || r[3] !== "挑戰" || Number(r[10]) < 100 || !(secs >= 0)) continue;
       if (!best[proj]) best[proj] = {};
       const b = best[proj], ts = Number(r[15]) || new Date(r[0]).getTime();
       if (!b[id] || secs < b[id].secs || (secs === b[id].secs && ts < b[id].ts)) b[id] = { nick: nick[id] || String(r[2]), secs, ts, scenario: String(r[4]) };

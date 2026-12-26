@@ -949,7 +949,7 @@ function boardFrom(recs) {
   const best = {};
   for (const r of recs) {
     const p = projOfRec(r);
-    if (!p || r.mode !== "挑戰" || r.completion < 100 || !r.packOk || !(r.secs >= 0)) continue;
+    if (!p || r.mode !== "挑戰" || r.completion < 100 || !(r.secs >= 0)) continue;
     const id = String(r.staffId).toUpperCase(), b = (best[p] ||= {});
     if (!b[id] || r.secs < b[id].secs || (r.secs === b[id].secs && r.ts < b[id].ts)) b[id] = { nick: r.name, secs: r.secs, ts: r.ts, scenario: r.scenario, me: player && id === player.id };
   }
