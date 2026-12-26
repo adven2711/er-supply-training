@@ -78,6 +78,7 @@ function drawWho() {
   const w = player && ACHIEVEMENTS.find(a => a.id === LS.get("er-wear-" + player.id, ""));
   $("#whoTxt").textContent = player ? `${player.name}（${player.id}）${w ? "・" + w.name : ""}` : "尚未登入學員";
   $("#whoBtn").textContent = "登出";
+  $("#hNick").hidden = !player;
 }
 function askWho(then) { afterWho = then || null; showGate() }
 $("#whoBtn").onclick = () => { player = null; LS.set("er-player", null); drawWho(); showGate(true) };
@@ -970,16 +971,13 @@ async function drawHonor() {
     ${player ? achPanel() : `<div class="panel"><p>登入後可以看到自己的徽章。</p></div>`}`;
   if (player) bindAch();
 }
-function nickPanel() {
-  return player ? `<div class="panel" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px"><span>員編 <b>${esc(player.id)}</b>・暱稱 <b>${esc(player.name)}</b></span><button type="button" id="hNick">修改暱稱</button><small class="note">紀錄以員編計算；暱稱顯示在遊戲與榮譽榜</small></div>` : "";
-}
-function bindNick() {
-  $("#hNick")?.addEventListener("click", async () => {
+{
+  $("#hNick").addEventListener("click", async () => {
     const n = (prompt("新的暱稱（最多 12 個字）", player.name) || "").trim().slice(0, 12);
     if (!n || n === player.name) return;
     if (ACCT_REMOTE) { try { await fetch(CONFIG.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ type: "nick", id: player.id, h: player.h, nick: n }) }) } catch { return toast("修改失敗，請再試一次") } }
     else { const all = LS.get("er-accts", {}); if (all[player.id]) { all[player.id].nick = n; LS.set("er-accts", all) } }
-    player.name = n; LS.set("er-player", player); drawWho(); drawStats(); toast("暱稱已更新");
+    player.name = n; LS.set("er-player", player); drawWho(); if (view === "stats") drawStats(); if (view === "honor") drawHonor(); toast("暱稱已更新");
   });
 }
 
@@ -1081,8 +1079,8 @@ async function drawStats() {
     recs = recs.filter(r => String(r.staffId).toUpperCase() === player.id); src = `${player.name}（${player.id}）的個人成績`;
   }
   lead.textContent = `資料來源：${src}・共 ${recs.length} 筆`;
-  const ach = nickPanel();
-  if (!recs.length) { body.innerHTML = ach + `<div class="panel"><p>還沒有作答紀錄。完成一次練習或挑戰後，成績會出現在這裡。</p></div>`; bindNick(); return }
+  const ach = "";
+  if (!recs.length) { body.innerHTML = `<div class="panel"><p>還沒有作答紀錄。完成一次練習或挑戰後，成績會出現在這裡。</p></div>`; return }
   const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
   for (const r of recs) r.staffId = String(r.staffId || "").trim().toUpperCase();
   const people = {}; for (const r of recs) { const p = people[r.staffId] ||= { name: r.name, unit: r.unit, n: 0, best: 0, comp: [], last: 0 }; p.n++; p.best = Math.max(p.best, r.completion || 0); p.comp.push(r.completion); p.last = Math.max(p.last, r.ts) }
@@ -1105,7 +1103,6 @@ async function drawStats() {
     <div class="panel"><div class="bar"><h3 style="margin:0">作答明細</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="sQ" placeholder="搜尋員編、暱稱、情境" aria-label="搜尋作答明細" style="width:220px"><button type="button" id="sCsv">複製 CSV（可貼到 Excel）</button></div></div>
       <div class="scroll"><table class="stack"><thead><tr><th>時間</th><th>員編</th><th>暱稱</th><th>模式</th><th>情境</th><th>包布</th><th>完成率</th><th>用時</th><th>漏拿／錯誤</th></tr></thead><tbody>
       ${shown.slice(0, 300).map(r => `<tr><td>${d(r.ts)}</td><td>${esc(r.staffId)}</td><td>${esc(r.name)}</td><td>${esc(r.mode)}</td><td>${esc(r.scenario)}</td><td>${r.packOk ? "✓" : "✗ "}${esc(r.pack)}</td><td>${r.completion}%</td><td>${fmt(r.secs)}</td><td>${esc([...(r.missing || []), ...(r.wrong || [])].join("、"))}</td></tr>`).join("")}</tbody></table></div></div>`;
-  bindNick();
   const q = $("#sQ"); q.value = statQ; q.oninput = () => { statQ = q.value.trim().toLowerCase(); const pos = q.selectionStart; drawStats().then(() => { const n = $("#sQ"); n.focus(); n.setSelectionRange(pos, pos) }) };
   $("#sCsv").onclick = async () => {
     const head = ["時間", "員編", "暱稱", "模式", "情境", "包布", "包布正確", "完成樣數", "應備樣數", "完成率%", "秒數", "漏拿", "錯誤"];
