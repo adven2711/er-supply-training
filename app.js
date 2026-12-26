@@ -666,7 +666,7 @@ function play(g) {
   g.bag = null;
   const M = g.mode, el = $("#v-" + M);
   const admin = CAN_EDIT && !PREVIEW, right = bagOf(g.sc); g.bagTries = [];
-  const packPick = `<div class="panel" id="packPick" style="margin-bottom:14px"><h3 style="margin:0 0 8px">第一步：醫師要做這個處置，該打開哪一種包布？</h3><div class="choices bags">${BAGS.map(b => `<div class="cw"><button type="button" class="choice bagc" data-k="${b.id}">${coverSrc(b) ? `<span class="bimg" style="background-image:url(${coverSrc(b)})"></span>` : ""}<b>${esc(b.name)}</b><small>${esc(b.contents || "")}</small></button>${admin ? `<div class="bagadm">${b.id === right ? `<span class="rightTag">✓ 正確包布</span>` : `<button type="button" class="setR" data-b="${b.id}">設為正確</button>`}<button type="button" class="edt2" data-b="${b.id}">編輯包布</button></div>` : ""}</div>`).join("")}${admin ? `<button type="button" class="choice addc" id="addBag"><b>＋ 新增包布</b><small>例如：腰椎穿刺包</small></button>` : ""}</div>${admin ? `<p class="note">管理者：按「設為正確」指定這個情境的正確包布。學員選錯時會被提醒並重新選擇。</p>` : ""}<p class="bagmsg" id="bagMsg-${M}" role="alert"></p></div>`;
+  const packPick = `<div class="panel" id="packPick" style="margin-bottom:14px"><h3 style="margin:0 0 8px">第一步：醫師要做這個處置，該打開哪一種包布？</h3><div class="choices bags">${BAGS.map(b => `<div class="cw"><button type="button" class="choice bagc" data-k="${b.id}">${coverSrc(b) ? `<span class="bimg" style="background-image:url(${coverSrc(b)})"></span>` : ""}<b>${esc(b.name)}</b></button>${b.contents ? `<div class="bagin"><button type="button" class="binT" aria-expanded="false">ⓘ 內含器械</button><small>${esc(b.contents)}</small></div>` : ""}${admin ? `<div class="bagadm">${b.id === right ? `<span class="rightTag">✓ 正確包布</span>` : `<button type="button" class="setR" data-b="${b.id}">設為正確</button>`}<button type="button" class="edt2" data-b="${b.id}">編輯包布</button></div>` : ""}</div>`).join("")}${admin ? `<button type="button" class="choice addc" id="addBag"><b>＋ 新增包布</b><small>例如：腰椎穿刺包</small></button>` : ""}</div>${admin ? `<p class="note">管理者：按「設為正確」指定這個情境的正確包布。學員選錯時會被提醒並重新選擇。</p>` : ""}<p class="bagmsg" id="bagMsg-${M}" role="alert"></p></div>`;
   el.innerHTML = `
     <div class="bar"><div><h2 style="margin:0">${esc(g.sc.title)}</h2><span class="note">${M === "practice" ? "練習模式" : "挑戰模式"}・${esc(player.name)}</span></div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="timer tm-${M}">0:00</span>
@@ -687,6 +687,7 @@ function play(g) {
   el.querySelector(".hint")?.addEventListener("click", () => hint(g));
   el.querySelector(`#ps-${M}`).addEventListener("click", e => packClick(g, e));
   el.querySelector(`#cart-${M}`).addEventListener("click", e => { if (e.target.closest(".chip")) return; if (g.hand) put(g, "cart") });
+  for (const t of el.querySelectorAll("#packPick .binT")) t.onclick = () => { const w = t.parentElement, on = !w.classList.contains("open"); for (const x of el.querySelectorAll("#packPick .bagin.open")) { x.classList.remove("open"); x.firstChild.setAttribute("aria-expanded", "false") } w.classList.toggle("open", on); t.setAttribute("aria-expanded", on) };
   for (const b of el.querySelectorAll("#packPick .bagc")) b.onclick = () => {
     const k = b.dataset.k;
     if (k !== right) {
