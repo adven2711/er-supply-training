@@ -8,7 +8,7 @@
  * 之後若修改本程式：「部署」→「管理部署作業」→ 編輯 → 版本選「新版本」→ 部署（網址不變）
  */
 const ADMIN_KEY = "請改成您的管理密碼";
-const HEAD = ["時間", "員編", "姓名", "模式", "情境", "包布", "包布正確", "分數", "滿分", "時間加分", "完成度%", "秒數", "醫師追加", "漏拿", "錯誤", "時間戳", "情境代碼", "扣分", "追加達成", "項目代碼", "項目"];
+const HEAD = ["時間", "員編", "暱稱", "模式", "情境", "包布", "包布正確", "分數", "滿分", "時間加分", "完成度%", "秒數", "醫師追加", "漏拿", "錯誤", "時間戳", "情境代碼", "扣分", "追加達成", "項目代碼", "項目"];
 const API_VERSION = 2;
 
 /* 帳號：A 員編、B 暱稱、C 密碼雜湊（不存明碼）、D 建立時間。學員忘記密碼時，刪掉該列即可重新建立 */
@@ -24,6 +24,7 @@ function findAcct_(id) {
   for (let i = 0; i < rows.length; i++) if (String(rows[i][0]).trim().toUpperCase() === id) return { row: i + 2, id, nick: String(rows[i][1]), h: String(rows[i][2]) };
   return null;
 }
+const unwrap_ = c => String(c).replace(/^~/, "");
 const normId_ = v => String(v || "").trim().toUpperCase();
 
 function sheet_(name) {
@@ -36,7 +37,8 @@ function doPost(e) {
   if (r.type === "config") {
     if (r.key !== ADMIN_KEY) return ContentService.createTextOutput("denied");
     const sh = sheet_("框選設定"), text = JSON.stringify(r.cfg), parts = [];
-    for (let i = 0; i < text.length; i += 40000) parts.push([text.slice(i, i + 40000)]);
+    // 每格前面加「~」：避免內容以 + 或 = 開頭時被試算表當成公式（會變成 #ERROR!）
+    for (let i = 0; i < text.length; i += 40000) parts.push(["~" + text.slice(i, i + 40000)]);
     sh.clear(); sh.getRange(1, 1, parts.length, 1).setValues(parts);
     return ContentService.createTextOutput("ok");
   }
@@ -44,7 +46,7 @@ function doPost(e) {
     if (r.key !== ADMIN_KEY) return ContentService.createTextOutput("denied");
     // 每張圖片一列：A 欄 id，B 欄起每格最多 45000 字
     const sh = sheet_("圖片"), parts = [r.id];
-    for (let i = 0; i < r.data.length; i += 45000) parts.push(r.data.slice(i, i + 45000));
+    for (let i = 0; i < r.data.length; i += 45000) parts.push("~" + r.data.slice(i, i + 45000));
     sh.appendRow(parts);
     return ContentService.createTextOutput("ok");
   }
@@ -81,7 +83,7 @@ function doGet(e) {
   if (e.parameter.type === "config") {
     const sh = sheet_("框選設定"), n = sh.getLastRow();
     if (!n) return out(null);
-    return out(JSON.parse(sh.getRange(1, 1, n, 1).getValues().map(r => r[0]).join("")));
+    return out(JSON.parse(sh.getRange(1, 1, n, 1).getValues().map(r => unwrap_(r[0])).join("")));
   }
   if (e.parameter.type === "login") {
     // 登入：none＝還沒建立帳號；bad＝密碼錯誤；ok＝成功並回傳暱稱
@@ -130,8 +132,8 @@ function doGet(e) {
   }
   if (e.parameter.type === "imgs" || e.parameter.type === "hasimg") {
     const sh = sheet_("圖片"), n = sh.getLastRow(), o = {};
-    if (n) for (const row of sh.getRange(1, 1, n, sh.getLastColumn()).getValues()) o[row[0]] = row.slice(1).join("");
-    if (e.parameter.type === "hasimg") return out({ ok: !!o[e.parameter.id] });
+    if (n) for (const row of sh.getRange(1, 1, n, sh.getLastColumn()).getValues()) o[row[0]] = row.slice(1).map(unwrap_).join("");
+    if (e.parameter.type === "hasimg") return out({ ok: !!o[e.parameter.id], len: (o[e.parameter.id] || "").length, bad: /#ERROR|#NAME/.test(o[e.parameter.id] || "") });
     return out(o);
   }
   return out({ ok: true });

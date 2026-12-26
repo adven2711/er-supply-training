@@ -185,7 +185,7 @@ function makeMap(root, mode) {
   const q = s => root.querySelector(s);
   const m = { mode, stack: ["@"], edit: false, redo: null, cur: () => m.stack[m.stack.length - 1] };
   const stage = q(".stage"), img = q(".stage img");
-  img.addEventListener("load", () => stage.classList.toggle("portrait", img.naturalHeight > img.naturalWidth * 1.05));
+  img.addEventListener("load", () => { stage.classList.toggle("portrait", img.naturalHeight > img.naturalWidth * 1.05); stage.style.setProperty("--ar", img.naturalWidth / img.naturalHeight) });
   stage.classList.add("hide-labels");
   q(".showLbl").onchange = e => stage.classList.toggle("hide-labels", !e.target.checked);
   m.setHide = (v, canToggle = true) => { q(".showLbl").checked = !v; stage.classList.toggle("hide-labels", v); q(".toggle").hidden = !canToggle };
@@ -517,7 +517,8 @@ async function saveImg(id, data) {
     try {
       await fetch(CONFIG.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ type: "img", key, id, data }) });
       const r = await (await fetch(CONFIG.sheetUrl + "?type=hasimg&id=" + encodeURIComponent(id) + "&t=" + Date.now())).json();
-      if (r?.ok) return true;
+      if (r?.ok && (r.len == null || (r.len === data.length && !r.bad))) return true;
+      if (r?.ok) { toast("照片存進試算表時不完整，請再上傳一次", 5000); return false }
       LS.set("er-admin-key", ""); return false;
     } catch { return false }
   }
@@ -964,17 +965,21 @@ async function drawHonor() {
     const l = board[p.id] || [];
     return `<div class="panel board"><h3>${esc(projOf(p).name)}</h3>${l.length ? `<ol>${l.map((x, i) => `<li class="${x.me ? "me" : ""}"><span class="rk" aria-label="第 ${i + 1} 名">${medal[i]}</span><span><b>${esc(x.nick || "（未命名）")}</b><small>${esc(x.scenario || "")}・${dd(x.ts)}</small></span><span class="tm">${fmt(x.secs)}</span></li>`).join("")}</ol>` : `<p class="empty">還沒有人上榜，快去挑戰！</p>`}</div>`;
   }).join("");
-  const nickBtn = player && ACCT_REMOTE !== null ? `<button type="button" id="hNick">修改暱稱</button>` : "";
+
   body.innerHTML = `<div class="bar" style="margin-bottom:8px"><h3 style="margin:0">挑戰模式排行榜</h3><small class="note">資料來源：${src}</small></div><div class="boards">${boards}</div>
-    ${player ? achPanel() : `<div class="panel"><p>登入後可以看到自己的徽章。</p></div>`}
-    ${nickBtn ? `<div class="panel" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>目前暱稱：<b>${esc(player.name)}</b></span>${nickBtn}</div>` : ""}`;
+    ${player ? achPanel() : `<div class="panel"><p>登入後可以看到自己的徽章。</p></div>`}`;
   if (player) bindAch();
+}
+function nickPanel() {
+  return player ? `<div class="panel" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px"><span>員編 <b>${esc(player.id)}</b>・暱稱 <b>${esc(player.name)}</b></span><button type="button" id="hNick">修改暱稱</button><small class="note">紀錄以員編計算；暱稱顯示在遊戲與榮譽榜</small></div>` : "";
+}
+function bindNick() {
   $("#hNick")?.addEventListener("click", async () => {
     const n = (prompt("新的暱稱（最多 12 個字）", player.name) || "").trim().slice(0, 12);
     if (!n || n === player.name) return;
     if (ACCT_REMOTE) { try { await fetch(CONFIG.sheetUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ type: "nick", id: player.id, h: player.h, nick: n }) }) } catch { return toast("修改失敗，請再試一次") } }
     else { const all = LS.get("er-accts", {}); if (all[player.id]) { all[player.id].nick = n; LS.set("er-accts", all) } }
-    player.name = n; LS.set("er-player", player); drawWho(); drawHonor(); toast("暱稱已更新");
+    player.name = n; LS.set("er-player", player); drawWho(); drawStats(); toast("暱稱已更新");
   });
 }
 
@@ -1076,9 +1081,10 @@ async function drawStats() {
     recs = recs.filter(r => String(r.staffId).toUpperCase() === player.id); src = `${player.name}（${player.id}）的個人成績`;
   }
   lead.textContent = `資料來源：${src}・共 ${recs.length} 筆`;
-  const ach = "";
-  if (!recs.length) { body.innerHTML = `<div class="panel"><p>還沒有作答紀錄。完成一次練習或挑戰後，成績會出現在這裡。</p></div>`; return }
+  const ach = nickPanel();
+  if (!recs.length) { body.innerHTML = ach + `<div class="panel"><p>還沒有作答紀錄。完成一次練習或挑戰後，成績會出現在這裡。</p></div>`; bindNick(); return }
   const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
+  for (const r of recs) r.staffId = String(r.staffId || "").trim().toUpperCase();
   const people = {}; for (const r of recs) { const p = people[r.staffId] ||= { name: r.name, unit: r.unit, n: 0, best: 0, comp: [], last: 0 }; p.n++; p.best = Math.max(p.best, r.completion || 0); p.comp.push(r.completion); p.last = Math.max(p.last, r.ts) }
   const bySc = {}; for (const r of recs) (bySc[r.scenario] ||= []).push(r.completion);
   const freq = k => { const m = {}; for (const r of recs) for (const x of r[k] || []) m[x] = (m[x] || 0) + 1; return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 8) };
@@ -1094,14 +1100,15 @@ async function drawStats() {
       <div class="panel"><h3 style="margin-top:0">最常漏拿</h3>${bars(freq("missing"), "次", true)}</div>
       <div class="panel"><h3 style="margin-top:0">最常拿錯／放錯</h3>${bars(freq("wrong"), "次", true)}</div>
     </div>
-    <div class="panel" style="margin-bottom:16px" ${admin ? "" : "hidden"}><h3 style="margin-top:0">學員總覽</h3><div class="scroll"><table class="stack"><thead><tr><th>員編</th><th>姓名</th><th>次數</th><th>最佳完成率</th><th>平均完成率</th><th>最近作答</th><th>稱號</th></tr></thead><tbody>
+    <div class="panel" style="margin-bottom:16px" ${admin ? "" : "hidden"}><h3 style="margin-top:0">學員總覽</h3><div class="scroll"><table class="stack"><thead><tr><th>員編</th><th>暱稱</th><th>次數</th><th>最佳完成率</th><th>平均完成率</th><th>最近作答</th><th>稱號</th></tr></thead><tbody>
       ${Object.entries(people).map(([id, p]) => { const t = admin ? titles(id) : []; return `<tr><td>${esc(id)}</td><td>${esc(p.name)}</td><td>${p.n}</td><td>${p.best}%</td><td>${avg(p.comp)}%</td><td>${d(p.last)}</td><td>${t.length}／${ACHIEVEMENTS.length}<div class="mini-ach">${t.map(x => `<span title="${esc(x.name)}">${MEDAL(true, x.id)}</span>`).join("")}</div></td></tr>` }).join("")}</tbody></table></div></div>
-    <div class="panel"><div class="bar"><h3 style="margin:0">作答明細</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="sQ" placeholder="搜尋姓名、員編、情境" aria-label="搜尋作答明細" style="width:220px"><button type="button" id="sCsv">複製 CSV（可貼到 Excel）</button></div></div>
-      <div class="scroll"><table class="stack"><thead><tr><th>時間</th><th>員編</th><th>姓名</th><th>模式</th><th>情境</th><th>包布</th><th>完成率</th><th>用時</th><th>漏拿／錯誤</th></tr></thead><tbody>
+    <div class="panel"><div class="bar"><h3 style="margin:0">作答明細</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="sQ" placeholder="搜尋員編、暱稱、情境" aria-label="搜尋作答明細" style="width:220px"><button type="button" id="sCsv">複製 CSV（可貼到 Excel）</button></div></div>
+      <div class="scroll"><table class="stack"><thead><tr><th>時間</th><th>員編</th><th>暱稱</th><th>模式</th><th>情境</th><th>包布</th><th>完成率</th><th>用時</th><th>漏拿／錯誤</th></tr></thead><tbody>
       ${shown.slice(0, 300).map(r => `<tr><td>${d(r.ts)}</td><td>${esc(r.staffId)}</td><td>${esc(r.name)}</td><td>${esc(r.mode)}</td><td>${esc(r.scenario)}</td><td>${r.packOk ? "✓" : "✗ "}${esc(r.pack)}</td><td>${r.completion}%</td><td>${fmt(r.secs)}</td><td>${esc([...(r.missing || []), ...(r.wrong || [])].join("、"))}</td></tr>`).join("")}</tbody></table></div></div>`;
+  bindNick();
   const q = $("#sQ"); q.value = statQ; q.oninput = () => { statQ = q.value.trim().toLowerCase(); const pos = q.selectionStart; drawStats().then(() => { const n = $("#sQ"); n.focus(); n.setSelectionRange(pos, pos) }) };
   $("#sCsv").onclick = async () => {
-    const head = ["時間", "員編", "姓名", "模式", "情境", "包布", "包布正確", "完成樣數", "應備樣數", "完成率%", "秒數", "漏拿", "錯誤"];
+    const head = ["時間", "員編", "暱稱", "模式", "情境", "包布", "包布正確", "完成樣數", "應備樣數", "完成率%", "秒數", "漏拿", "錯誤"];
     const cell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const csv = [head, ...shown.map(r => [new Date(r.ts).toLocaleString(), r.staffId, r.name, r.mode, r.scenario, r.pack, r.packOk ? "是" : "否", r.score, r.max, r.completion, r.secs, (r.missing || []).join("、"), (r.wrong || []).join("、")])].map(a => a.map(cell).join(",")).join("\n");
     try { await navigator.clipboard.writeText(csv); toast("已複製，可直接貼到 Excel") } catch { toast("無法複製") }
